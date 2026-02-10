@@ -264,6 +264,7 @@ export default function PurchaseOrders() {
           <DialogContent className="max-w-2xl">
             <DialogHeader>
               <DialogTitle>Detail Purchase Order</DialogTitle>
+              <p className="text-sm text-slate-600">Informasi lengkap PO</p>
             </DialogHeader>
             {selectedPO && (
               <div className="space-y-4">
