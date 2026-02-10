@@ -37,6 +37,16 @@ function App() {
               <Dashboard />
             </ProtectedRoute>
           } />
+          <Route path="/suppliers" element={
+            <ProtectedRoute>
+              <Suppliers />
+            </ProtectedRoute>
+          } />
+          <Route path="/companies" element={
+            <ProtectedRoute>
+              <Companies />
+            </ProtectedRoute>
+          } />
           <Route path="/purchase-orders" element={
             <ProtectedRoute>
               <PurchaseOrders />
