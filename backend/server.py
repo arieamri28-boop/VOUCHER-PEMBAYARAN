@@ -63,8 +63,21 @@ class PurchaseOrder(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     po_number: str
+    po_date: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    supplier_id: str
     supplier_name: str
+    supplier_data: Optional[dict] = None
+    company_id: str
+    company_name: str
+    company_data: Optional[dict] = None
+    alamat_pengiriman: List[str]
+    termin_pembayaran: int
+    jenis_pengiriman: Literal["full", "partial"]
     items: List[dict]
+    subtotal: float
+    has_ppn: bool = False
+    ppn_percentage: float = 0
+    ppn_amount: float = 0
     total_amount: float
     status: DocumentStatus = "draft"
     created_by: str
