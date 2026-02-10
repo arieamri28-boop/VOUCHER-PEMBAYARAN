@@ -92,20 +92,24 @@ class Supplier(BaseModel):
     nama_supplier: str
     alamat_lengkap: str
     nomor_npwp: str
+    nama_bank: str
     nomor_rekening: str
     nama_pemilik_rekening: str
     email: EmailStr
-    kontak_person: str
+    nomor_kontak_person: str
+    nama_kontak_person: str
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class SupplierCreate(BaseModel):
     nama_supplier: str
     alamat_lengkap: str
     nomor_npwp: str
+    nama_bank: str
     nomor_rekening: str
     nama_pemilik_rekening: str
     email: EmailStr
-    kontak_person: str
+    nomor_kontak_person: str
+    nama_kontak_person: str
 
 class Company(BaseModel):
     model_config = ConfigDict(extra="ignore")
