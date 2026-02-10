@@ -359,6 +359,7 @@ export default function PaymentRequests() {
               <DialogTitle>
                 {approvalAction === 'approve' ? 'Setujui' : 'Tolak'} Payment Request
               </DialogTitle>
+              <p className="text-sm text-slate-600">Konfirmasi aksi Anda</p>
             </DialogHeader>
             {selectedRequest && (
               <div className="space-y-4">
