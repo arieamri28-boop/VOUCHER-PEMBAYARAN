@@ -200,7 +200,7 @@ export default function Suppliers() {
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="bank">Nama Bank *</Label>
+                      <Label htmlFor="bank">Nama Bank * ({banks.length} banks loaded)</Label>
                       <select
                         id="bank"
                         className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
