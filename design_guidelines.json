@@ -1,0 +1,177 @@
+{
+  "identity": {
+    "name": "E1 - The Anti-AI Designer",
+    "tone": "Professional, Trustworthy, Precision-Focused, High-Contrast Swiss Style",
+    "core_principles": [
+      "Clarity over Decoration: Data must be readable at a glance.",
+      "Role-Based Relevance: Show only what matters to the specific user.",
+      "Visual Status: Workflow state must be instantly recognizable by color and icon.",
+      "Feedback: Every action (approve, reject) provides immediate visual feedback."
+    ]
+  },
+  "visual_system": {
+    "colors": {
+      "primary": {
+        "name": "Corporate Blue",
+        "shades": {
+          "50": "#eff6ff",
+          "100": "#dbeafe",
+          "500": "#3b82f6",
+          "600": "#2563EB",
+          "700": "#1d4ed8",
+          "900": "#1e3a8a",
+          "950": "#172554"
+        },
+        "usage": "Primary buttons, active states, header backgrounds, links"
+      },
+      "neutral": {
+        "name": "Slate Precision",
+        "shades": {
+          "50": "#f8fafc",
+          "100": "#f1f5f9",
+          "200": "#e2e8f0",
+          "800": "#1e293b",
+          "900": "#0f172a"
+        },
+        "usage": "Backgrounds, borders, text, neutral surfaces"
+      },
+      "status": {
+        "pending": {
+          "bg": "bg-amber-50",
+          "text": "text-amber-700",
+          "border": "border-amber-200",
+          "icon": "Clock"
+        },
+        "approved": {
+          "bg": "bg-emerald-50",
+          "text": "text-emerald-700",
+          "border": "border-emerald-200",
+          "icon": "CheckCircle"
+        },
+        "rejected": {
+          "bg": "bg-rose-50",
+          "text": "text-rose-700",
+          "border": "border-rose-200",
+          "icon": "XCircle"
+        },
+        "processing": {
+          "bg": "bg-blue-50",
+          "text": "text-blue-700",
+          "border": "border-blue-200",
+          "icon": "Loader2"
+        }
+      }
+    },
+    "typography": {
+      "headings": {
+        "font_family": "Manrope, sans-serif",
+        "weights": "600, 700, 800",
+        "usage": "Page titles, card headers, metric values"
+      },
+      "body": {
+        "font_family": "DM Sans, sans-serif",
+        "weights": "400, 500",
+        "usage": "Table content, labels, descriptions"
+      },
+      "mono": {
+        "font_family": "JetBrains Mono, monospace",
+        "usage": "Invoice IDs, Transaction Codes, Amounts"
+      }
+    },
+    "shadows": {
+      "card": "shadow-[0_1px_3px_0_rgb(0,0,0,0.1),0_1px_2px_-1px_rgb(0,0,0,0.1)]",
+      "dropdown": "shadow-[0_4px_6px_-1px_rgb(0,0,0,0.1),0_2px_4px_-2px_rgb(0,0,0,0.1)]",
+      "hover": "shadow-[0_10px_15px_-3px_rgb(0,0,0,0.1),0_4px_6px_-4px_rgb(0,0,0,0.1)]"
+    },
+    "border_radius": {
+      "card": "rounded-lg",
+      "button": "rounded-md",
+      "input": "rounded-md"
+    }
+  },
+  "layout_strategies": {
+    "dashboard_grid": {
+      "type": "Bento Grid Mode B (High Density)",
+      "classes": "grid grid-cols-1 md:grid-cols-4 gap-4",
+      "logic": "Metrics on top (col-span-1), Main Table/Chart in center (col-span-full md:col-span-3), Activity Feed on right (col-span-1)"
+    },
+    "table_layout": {
+      "style": "Clean rows with hover state",
+      "header_bg": "bg-slate-50",
+      "row_hover": "hover:bg-slate-50/50",
+      "density": "py-3 px-4"
+    }
+  },
+  "components": {
+    "status_tracker": {
+      "name": "WorkflowStepper",
+      "description": "Horizontal progress bar showing current stage",
+      "structure": "Flex container with connected circles. Active stage is Blue, Completed is Green, Pending is Gray.",
+      "props": ["currentStep", "steps", "status"]
+    },
+    "stats_card": {
+      "name": "MetricCard",
+      "description": "Simple card with Label, Value, and Trend",
+      "structure": "CardHeader with Icon+Title, CardContent with Big Number",
+      "styling": "Border-l-4 border-l-primary for emphasis"
+    },
+    "document_viewer": {
+      "name": "DocPreview",
+      "description": "Split screen or modal to view PO/Invoice details",
+      "styling": "bg-slate-50 p-6 rounded-lg border border-slate-200 font-mono text-sm"
+    }
+  },
+  "role_configurations": {
+    "purchasing": {
+      "primary_color": "blue",
+      "dashboard_widgets": ["Recent POs", "Pending Approvals", "Supplier Status"],
+      "actions": ["Create PO", "Edit PO"]
+    },
+    "gudang": {
+      "primary_color": "orange",
+      "dashboard_widgets": ["Incoming Deliveries", "Pending GR", "Inventory Alerts"],
+      "actions": ["Receive Goods", "Create Invoice (Non-PO)"]
+    },
+    "account_payable": {
+      "primary_color": "emerald",
+      "dashboard_widgets": ["Unpaid Invoices", "Payment Due", "Cash Flow"],
+      "actions": ["Select for Payment", "Verify Invoice"]
+    },
+    "internal": {
+      "primary_color": "purple",
+      "dashboard_widgets": ["Internal Requests", "Reimbursement Status"],
+      "actions": ["Submit Payment Request"]
+    },
+    "approval": {
+      "primary_color": "indigo",
+      "dashboard_widgets": ["Items Requiring Approval", "Approval History"],
+      "actions": ["Approve", "Reject", "Comment"]
+    },
+    "admin": {
+      "primary_color": "slate",
+      "dashboard_widgets": ["System Health", "User Activity", "Audit Logs"],
+      "actions": ["Manage Users", "Edit Settings"]
+    }
+  },
+  "assets": {
+    "login_background": "https://images.unsplash.com/photo-1760124056883-732e7a5e2e68?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzB8MHwxfHNlYXJjaHwxfHxtb2Rlcm4lMjBjb3Jwb3JhdGUlMjBvZmZpY2UlMjBhcmNoaXRlY3R1cmUlMjBibHVlJTIwZ2xhc3N8ZW58MHx8fHwxNzcwNzE1NDcxfDA&ixlib=rb-4.1.0&q=85",
+    "team_placeholder": "https://images.unsplash.com/photo-1758691737158-18ffa31c0a46?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAxODF8MHwxfHNlYXJjaHwxfHxkaXZlcnNlJTIwcHJvZmVzc2lvbmFsJTIwYnVzaW5lc3MlMjB0ZWFtJTIwbWVldGluZ3xlbnwwfHx8fDE3NzA3MTU0NzJ8MA&ixlib=rb-4.1.0&q=85",
+    "logo_placeholder": "Use a simple typographic logo 'PayFlow' with Manrope Bold"
+  },
+  "instructions_to_main_agent": [
+    "1. IMPLEMENTATION ORDER: Setup Colors/Fonts -> Create Layout -> Create Auth -> Create Dashboard -> Create Specific Modules.",
+    "2. ROUTING: Use React Router with role-based protection wrappers.",
+    "3. STATE MANAGEMENT: Use React Context or Zustand for holding 'User Role' and 'Document Status' globally.",
+    "4. MOCKED DATA: Since backend might not be fully ready, create a 'mockData.js' file with realistic POs and Invoices for all 6 roles.",
+    "5. STATUS TRACKING: Ensure every document detail page has the 'WorkflowStepper' component at the top.",
+    "6. NOTIFICATIONS: Use 'sonner' for all toast notifications (Success/Error).",
+    "7. TESTING: Add data-testid to all buttons and inputs (e.g., 'login-submit', 'approve-btn')."
+  ],
+  "universal_guidelines": [
+    "Use 'lucide-react' for icons.",
+    "Do not use gradients for backgrounds, keep it flat and clean.",
+    "Use 'sonner' for toasts.",
+    "Ensure high contrast for text (Slate-900 on White, Slate-600 on Slate-50).",
+    "Make sure the sidebar is collapsible on mobile."
+  ]
+}
