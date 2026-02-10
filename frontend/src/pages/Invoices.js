@@ -146,6 +146,7 @@ export default function Invoices() {
               <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                   <DialogTitle>Buat Invoice Baru</DialogTitle>
+                  <p className="text-sm text-slate-600">Isi form untuk membuat invoice</p>
                 </DialogHeader>
                 <form onSubmit={handleCreate} className="space-y-4">
                   <div className="space-y-2">
