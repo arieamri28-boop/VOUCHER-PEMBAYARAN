@@ -185,7 +185,7 @@ export default function Companies() {
           >
             <option value="">-- Pilih Bank --</option>
             {banks.map(bank => (
-              <option key={bank.kode} value={bank.nama_bank}>{bank.nama_bank}</option>
+              <option key={bank.kode_transfer || bank.kode} value={bank.nama_bank}>{bank.nama_bank}</option>
             ))}
           </select>
         </div>
