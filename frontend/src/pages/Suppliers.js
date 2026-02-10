@@ -100,10 +100,12 @@ export default function Suppliers() {
       nama_supplier: '',
       alamat_lengkap: '',
       nomor_npwp: '',
+      nama_bank: '',
       nomor_rekening: '',
       nama_pemilik_rekening: '',
       email: '',
-      kontak_person: ''
+      nomor_kontak_person: '',
+      nama_kontak_person: ''
     });
   };
 
@@ -113,10 +115,12 @@ export default function Suppliers() {
       nama_supplier: supplier.nama_supplier,
       alamat_lengkap: supplier.alamat_lengkap,
       nomor_npwp: supplier.nomor_npwp,
+      nama_bank: supplier.nama_bank,
       nomor_rekening: supplier.nomor_rekening,
       nama_pemilik_rekening: supplier.nama_pemilik_rekening,
       email: supplier.email,
-      kontak_person: supplier.kontak_person
+      nomor_kontak_person: supplier.nomor_kontak_person,
+      nama_kontak_person: supplier.nama_kontak_person
     });
     setShowEdit(true);
   };
