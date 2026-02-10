@@ -1,72 +1,516 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, status, BackgroundTasks
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+from pydantic import BaseModel, Field, ConfigDict, EmailStr
+from typing import List, Optional, Literal
 import uuid
-from datetime import datetime, timezone
-
+from datetime import datetime, timezone, timedelta
+from passlib.context import CryptContext
+from jose import JWTError, jwt
+from sendgrid import SendGridAPIClient
+from sendgrid.helpers.mail import Mail
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# MongoDB connection
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
-app = FastAPI()
-
-# Create a router with the /api prefix
+app = FastAPI(title="Payment Management System")
 api_router = APIRouter(prefix="/api")
 
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+security = HTTPBearer()
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
+SECRET_KEY = os.getenv("JWT_SECRET_KEY", "your-secret-key-change-in-production")
+ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24
+
+UserRole = Literal["purchasing", "gudang", "account_payable", "internal", "approval", "admin"]
+DocumentStatus = Literal["draft", "submitted", "approved", "rejected", "paid", "cancelled"]
+
+class User(BaseModel):
+    model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    email: EmailStr
+    name: str
+    role: UserRole
+    is_active: bool = True
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+class UserCreate(BaseModel):
+    email: EmailStr
+    password: str
+    name: str
+    role: UserRole
 
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
+class UserLogin(BaseModel):
+    email: EmailStr
+    password: str
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
+class Token(BaseModel):
+    access_token: str
+    token_type: str
+    user: User
+
+class PurchaseOrder(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    po_number: str
+    supplier_name: str
+    items: List[dict]
+    total_amount: float
+    status: DocumentStatus = "draft"
+    created_by: str
+    created_by_name: str
+    notes: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class POCreate(BaseModel):
+    supplier_name: str
+    items: List[dict]
+    notes: Optional[str] = None
+
+class Invoice(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    invoice_number: str
+    po_id: Optional[str] = None
+    po_number: Optional[str] = None
+    supplier_name: str
+    items: List[dict]
+    total_amount: float
+    status: DocumentStatus = "draft"
+    created_by: str
+    created_by_name: str
+    notes: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class InvoiceCreate(BaseModel):
+    po_id: Optional[str] = None
+    supplier_name: str
+    items: List[dict]
+    notes: Optional[str] = None
+
+class PaymentRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    request_number: str
+    request_type: Literal["invoice", "internal"]
+    invoice_id: Optional[str] = None
+    invoice_number: Optional[str] = None
+    description: str
+    amount: float
+    status: DocumentStatus = "submitted"
+    created_by: str
+    created_by_name: str
+    approved_by: Optional[str] = None
+    approved_by_name: Optional[str] = None
+    approved_at: Optional[datetime] = None
+    rejection_reason: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class PaymentRequestCreate(BaseModel):
+    request_type: Literal["invoice", "internal"]
+    invoice_id: Optional[str] = None
+    description: str
+    amount: float
+
+class PaymentApproval(BaseModel):
+    action: Literal["approve", "reject"]
+    rejection_reason: Optional[str] = None
+
+class DashboardStats(BaseModel):
+    total_documents: int
+    pending_count: int
+    approved_count: int
+    rejected_count: int
+    total_amount: float
+    recent_activities: List[dict]
+
+def hash_password(password: str) -> str:
+    return pwd_context.hash(password)
+
+def verify_password(plain_password: str, hashed_password: str) -> bool:
+    return pwd_context.verify(plain_password, hashed_password)
+
+def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
+    to_encode = data.copy()
+    if expires_delta:
+        expire = datetime.now(timezone.utc) + expires_delta
+    else:
+        expire = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    to_encode.update({"exp": expire})
+    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+    return encoded_jwt
+
+async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> User:
+    try:
+        token = credentials.credentials
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        user_id: str = payload.get("sub")
+        if user_id is None:
+            raise HTTPException(status_code=401, detail="Invalid authentication credentials")
+        user_doc = await db.users.find_one({"id": user_id}, {"_id": 0})
+        if user_doc is None:
+            raise HTTPException(status_code=401, detail="User not found")
+        if isinstance(user_doc.get('created_at'), str):
+            user_doc['created_at'] = datetime.fromisoformat(user_doc['created_at'])
+        return User(**user_doc)
+    except JWTError:
+        raise HTTPException(status_code=401, detail="Invalid authentication credentials")
+
+async def send_email_notification(to_email: str, subject: str, content: str):
+    try:
+        sendgrid_key = os.getenv('SENDGRID_API_KEY')
+        sender_email = os.getenv('SENDER_EMAIL')
+        if not sendgrid_key or not sender_email:
+            logging.warning("SendGrid not configured, skipping email")
+            return
+        message = Mail(
+            from_email=sender_email,
+            to_emails=to_email,
+            subject=subject,
+            html_content=content
+        )
+        sg = SendGridAPIClient(sendgrid_key)
+        sg.send(message)
+    except Exception as e:
+        logging.error(f"Failed to send email: {str(e)}")
+
+@api_router.post("/auth/register", response_model=User)
+async def register(user_data: UserCreate):
+    existing = await db.users.find_one({"email": user_data.email}, {"_id": 0})
+    if existing:
+        raise HTTPException(status_code=400, detail="Email already registered")
     
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
+    user = User(
+        email=user_data.email,
+        name=user_data.name,
+        role=user_data.role
+    )
+    doc = user.model_dump()
+    doc['password'] = hash_password(user_data.password)
+    doc['created_at'] = doc['created_at'].isoformat()
+    await db.users.insert_one(doc)
+    return user
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
+@api_router.post("/auth/login", response_model=Token)
+async def login(credentials: UserLogin):
+    user_doc = await db.users.find_one({"email": credentials.email}, {"_id": 0})
+    if not user_doc or not verify_password(credentials.password, user_doc['password']):
+        raise HTTPException(status_code=401, detail="Invalid email or password")
     
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
+    if isinstance(user_doc.get('created_at'), str):
+        user_doc['created_at'] = datetime.fromisoformat(user_doc['created_at'])
     
-    return status_checks
+    user = User(**{k: v for k, v in user_doc.items() if k != 'password'})
+    access_token = create_access_token(data={"sub": user.id})
+    return Token(access_token=access_token, token_type="bearer", user=user)
 
-# Include the router in the main app
+@api_router.get("/auth/me", response_model=User)
+async def get_me(current_user: User = Depends(get_current_user)):
+    return current_user
+
+@api_router.get("/dashboard", response_model=DashboardStats)
+async def get_dashboard(current_user: User = Depends(get_current_user)):
+    stats = DashboardStats(
+        total_documents=0,
+        pending_count=0,
+        approved_count=0,
+        rejected_count=0,
+        total_amount=0.0,
+        recent_activities=[]
+    )
+    
+    if current_user.role == "purchasing":
+        pos = await db.purchase_orders.find({"created_by": current_user.id}, {"_id": 0}).to_list(1000)
+        stats.total_documents = len(pos)
+        stats.pending_count = len([p for p in pos if p['status'] == 'draft'])
+        stats.approved_count = len([p for p in pos if p['status'] == 'approved'])
+        stats.total_amount = sum(p.get('total_amount', 0) for p in pos)
+        stats.recent_activities = [{"type": "PO", "number": p['po_number'], "status": p['status'], "amount": p['total_amount']} for p in pos[:5]]
+    
+    elif current_user.role == "gudang":
+        invoices = await db.invoices.find({"created_by": current_user.id}, {"_id": 0}).to_list(1000)
+        stats.total_documents = len(invoices)
+        stats.pending_count = len([i for i in invoices if i['status'] == 'draft'])
+        stats.approved_count = len([i for i in invoices if i['status'] == 'approved'])
+        stats.total_amount = sum(i.get('total_amount', 0) for i in invoices)
+        stats.recent_activities = [{"type": "Invoice", "number": i['invoice_number'], "status": i['status'], "amount": i['total_amount']} for i in invoices[:5]]
+    
+    elif current_user.role in ["account_payable", "internal"]:
+        requests = await db.payment_requests.find({"created_by": current_user.id}, {"_id": 0}).to_list(1000)
+        stats.total_documents = len(requests)
+        stats.pending_count = len([r for r in requests if r['status'] == 'submitted'])
+        stats.approved_count = len([r for r in requests if r['status'] == 'approved'])
+        stats.rejected_count = len([r for r in requests if r['status'] == 'rejected'])
+        stats.total_amount = sum(r.get('amount', 0) for r in requests)
+        stats.recent_activities = [{"type": "Payment Request", "number": r['request_number'], "status": r['status'], "amount": r['amount']} for r in requests[:5]]
+    
+    elif current_user.role == "approval":
+        requests = await db.payment_requests.find({"status": "submitted"}, {"_id": 0}).to_list(1000)
+        stats.total_documents = len(requests)
+        stats.pending_count = len(requests)
+        stats.total_amount = sum(r.get('amount', 0) for r in requests)
+        stats.recent_activities = [{"type": "Payment Request", "number": r['request_number'], "status": r['status'], "amount": r['amount'], "from": r['created_by_name']} for r in requests[:5]]
+    
+    elif current_user.role == "admin":
+        all_requests = await db.payment_requests.find({}, {"_id": 0}).to_list(1000)
+        stats.total_documents = len(all_requests)
+        stats.pending_count = len([r for r in all_requests if r['status'] == 'submitted'])
+        stats.approved_count = len([r for r in all_requests if r['status'] == 'approved'])
+        stats.rejected_count = len([r for r in all_requests if r['status'] == 'rejected'])
+        stats.total_amount = sum(r.get('amount', 0) for r in all_requests)
+    
+    return stats
+
+@api_router.post("/purchase-orders", response_model=PurchaseOrder)
+async def create_purchase_order(po_data: POCreate, current_user: User = Depends(get_current_user)):
+    if current_user.role != "purchasing":
+        raise HTTPException(status_code=403, detail="Only purchasing users can create POs")
+    
+    count = await db.purchase_orders.count_documents({})
+    po = PurchaseOrder(
+        po_number=f"PO-{count + 1:05d}",
+        supplier_name=po_data.supplier_name,
+        items=po_data.items,
+        total_amount=sum(item.get('quantity', 0) * item.get('unit_price', 0) for item in po_data.items),
+        created_by=current_user.id,
+        created_by_name=current_user.name,
+        notes=po_data.notes
+    )
+    doc = po.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    doc['updated_at'] = doc['updated_at'].isoformat()
+    await db.purchase_orders.insert_one(doc)
+    return po
+
+@api_router.get("/purchase-orders", response_model=List[PurchaseOrder])
+async def get_purchase_orders(current_user: User = Depends(get_current_user)):
+    query = {}
+    if current_user.role == "purchasing":
+        query = {"created_by": current_user.id}
+    pos = await db.purchase_orders.find(query, {"_id": 0}).to_list(1000)
+    for po in pos:
+        if isinstance(po.get('created_at'), str):
+            po['created_at'] = datetime.fromisoformat(po['created_at'])
+        if isinstance(po.get('updated_at'), str):
+            po['updated_at'] = datetime.fromisoformat(po['updated_at'])
+    return pos
+
+@api_router.get("/purchase-orders/{po_id}", response_model=PurchaseOrder)
+async def get_purchase_order(po_id: str, current_user: User = Depends(get_current_user)):
+    po = await db.purchase_orders.find_one({"id": po_id}, {"_id": 0})
+    if not po:
+        raise HTTPException(status_code=404, detail="Purchase order not found")
+    if isinstance(po.get('created_at'), str):
+        po['created_at'] = datetime.fromisoformat(po['created_at'])
+    if isinstance(po.get('updated_at'), str):
+        po['updated_at'] = datetime.fromisoformat(po['updated_at'])
+    return PurchaseOrder(**po)
+
+@api_router.patch("/purchase-orders/{po_id}/submit")
+async def submit_purchase_order(po_id: str, current_user: User = Depends(get_current_user)):
+    po = await db.purchase_orders.find_one({"id": po_id}, {"_id": 0})
+    if not po or po['created_by'] != current_user.id:
+        raise HTTPException(status_code=404, detail="Purchase order not found")
+    await db.purchase_orders.update_one({"id": po_id}, {"$set": {"status": "submitted", "updated_at": datetime.now(timezone.utc).isoformat()}})
+    return {"message": "Purchase order submitted"}
+
+@api_router.post("/invoices", response_model=Invoice)
+async def create_invoice(invoice_data: InvoiceCreate, current_user: User = Depends(get_current_user)):
+    if current_user.role != "gudang":
+        raise HTTPException(status_code=403, detail="Only warehouse users can create invoices")
+    
+    count = await db.invoices.count_documents({})
+    po_number = None
+    if invoice_data.po_id:
+        po = await db.purchase_orders.find_one({"id": invoice_data.po_id}, {"_id": 0})
+        if po:
+            po_number = po['po_number']
+    
+    invoice = Invoice(
+        invoice_number=f"INV-{count + 1:05d}",
+        po_id=invoice_data.po_id,
+        po_number=po_number,
+        supplier_name=invoice_data.supplier_name,
+        items=invoice_data.items,
+        total_amount=sum(item.get('quantity', 0) * item.get('unit_price', 0) for item in invoice_data.items),
+        created_by=current_user.id,
+        created_by_name=current_user.name,
+        notes=invoice_data.notes
+    )
+    doc = invoice.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    doc['updated_at'] = doc['updated_at'].isoformat()
+    await db.invoices.insert_one(doc)
+    return invoice
+
+@api_router.get("/invoices", response_model=List[Invoice])
+async def get_invoices(current_user: User = Depends(get_current_user)):
+    query = {}
+    if current_user.role == "gudang":
+        query = {"created_by": current_user.id}
+    elif current_user.role == "account_payable":
+        query = {"status": {"$in": ["draft", "submitted"]}}
+    invoices = await db.invoices.find(query, {"_id": 0}).to_list(1000)
+    for inv in invoices:
+        if isinstance(inv.get('created_at'), str):
+            inv['created_at'] = datetime.fromisoformat(inv['created_at'])
+        if isinstance(inv.get('updated_at'), str):
+            inv['updated_at'] = datetime.fromisoformat(inv['updated_at'])
+    return invoices
+
+@api_router.get("/invoices/{invoice_id}", response_model=Invoice)
+async def get_invoice(invoice_id: str, current_user: User = Depends(get_current_user)):
+    invoice = await db.invoices.find_one({"id": invoice_id}, {"_id": 0})
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    if isinstance(invoice.get('created_at'), str):
+        invoice['created_at'] = datetime.fromisoformat(invoice['created_at'])
+    if isinstance(invoice.get('updated_at'), str):
+        invoice['updated_at'] = datetime.fromisoformat(invoice['updated_at'])
+    return Invoice(**invoice)
+
+@api_router.patch("/invoices/{invoice_id}/submit")
+async def submit_invoice(invoice_id: str, current_user: User = Depends(get_current_user)):
+    invoice = await db.invoices.find_one({"id": invoice_id}, {"_id": 0})
+    if not invoice or invoice['created_by'] != current_user.id:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    await db.invoices.update_one({"id": invoice_id}, {"$set": {"status": "submitted", "updated_at": datetime.now(timezone.utc).isoformat()}})
+    return {"message": "Invoice submitted"}
+
+@api_router.post("/payment-requests", response_model=PaymentRequest)
+async def create_payment_request(request_data: PaymentRequestCreate, current_user: User = Depends(get_current_user), background_tasks: BackgroundTasks = None):
+    if current_user.role not in ["account_payable", "internal"]:
+        raise HTTPException(status_code=403, detail="Unauthorized")
+    
+    count = await db.payment_requests.count_documents({})
+    invoice_number = None
+    if request_data.invoice_id:
+        invoice = await db.invoices.find_one({"id": request_data.invoice_id}, {"_id": 0})
+        if invoice:
+            invoice_number = invoice['invoice_number']
+    
+    payment_request = PaymentRequest(
+        request_number=f"PR-{count + 1:05d}",
+        request_type=request_data.request_type,
+        invoice_id=request_data.invoice_id,
+        invoice_number=invoice_number,
+        description=request_data.description,
+        amount=request_data.amount,
+        created_by=current_user.id,
+        created_by_name=current_user.name
+    )
+    doc = payment_request.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    doc['updated_at'] = doc['updated_at'].isoformat()
+    if doc.get('approved_at'):
+        doc['approved_at'] = doc['approved_at'].isoformat()
+    await db.payment_requests.insert_one(doc)
+    
+    approvers = await db.users.find({"role": "approval"}, {"_id": 0}).to_list(100)
+    for approver in approvers:
+        if background_tasks:
+            background_tasks.add_task(
+                send_email_notification,
+                approver['email'],
+                f"New Payment Request: {payment_request.request_number}",
+                f"<p>A new payment request has been submitted by {current_user.name}.</p><p>Amount: Rp {payment_request.amount:,.2f}</p><p>Description: {payment_request.description}</p>"
+            )
+    
+    return payment_request
+
+@api_router.get("/payment-requests", response_model=List[PaymentRequest])
+async def get_payment_requests(current_user: User = Depends(get_current_user)):
+    query = {}
+    if current_user.role in ["account_payable", "internal"]:
+        query = {"created_by": current_user.id}
+    elif current_user.role == "approval":
+        query = {"status": "submitted"}
+    requests = await db.payment_requests.find(query, {"_id": 0}).to_list(1000)
+    for req in requests:
+        if isinstance(req.get('created_at'), str):
+            req['created_at'] = datetime.fromisoformat(req['created_at'])
+        if isinstance(req.get('updated_at'), str):
+            req['updated_at'] = datetime.fromisoformat(req['updated_at'])
+        if req.get('approved_at') and isinstance(req['approved_at'], str):
+            req['approved_at'] = datetime.fromisoformat(req['approved_at'])
+    return requests
+
+@api_router.get("/payment-requests/{request_id}", response_model=PaymentRequest)
+async def get_payment_request(request_id: str, current_user: User = Depends(get_current_user)):
+    request = await db.payment_requests.find_one({"id": request_id}, {"_id": 0})
+    if not request:
+        raise HTTPException(status_code=404, detail="Payment request not found")
+    if isinstance(request.get('created_at'), str):
+        request['created_at'] = datetime.fromisoformat(request['created_at'])
+    if isinstance(request.get('updated_at'), str):
+        request['updated_at'] = datetime.fromisoformat(request['updated_at'])
+    if request.get('approved_at') and isinstance(request['approved_at'], str):
+        request['approved_at'] = datetime.fromisoformat(request['approved_at'])
+    return PaymentRequest(**request)
+
+@api_router.patch("/payment-requests/{request_id}/approve", response_model=PaymentRequest)
+async def approve_payment_request(request_id: str, approval_data: PaymentApproval, current_user: User = Depends(get_current_user), background_tasks: BackgroundTasks = None):
+    if current_user.role != "approval":
+        raise HTTPException(status_code=403, detail="Only approval users can approve payments")
+    
+    request = await db.payment_requests.find_one({"id": request_id}, {"_id": 0})
+    if not request:
+        raise HTTPException(status_code=404, detail="Payment request not found")
+    
+    update_data = {
+        "status": approval_data.action + "d" if approval_data.action == "approve" else "rejected",
+        "approved_by": current_user.id,
+        "approved_by_name": current_user.name,
+        "approved_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    if approval_data.rejection_reason:
+        update_data["rejection_reason"] = approval_data.rejection_reason
+    
+    await db.payment_requests.update_one({"id": request_id}, {"$set": update_data})
+    
+    requester = await db.users.find_one({"id": request['created_by']}, {"_id": 0})
+    if requester and background_tasks:
+        status_text = "approved" if approval_data.action == "approve" else "rejected"
+        background_tasks.add_task(
+            send_email_notification,
+            requester['email'],
+            f"Payment Request {status_text.upper()}: {request['request_number']}",
+            f"<p>Your payment request has been {status_text} by {current_user.name}.</p><p>Request Number: {request['request_number']}</p><p>Amount: Rp {request['amount']:,.2f}</p>"
+        )
+    
+    updated_request = await db.payment_requests.find_one({"id": request_id}, {"_id": 0})
+    if isinstance(updated_request.get('created_at'), str):
+        updated_request['created_at'] = datetime.fromisoformat(updated_request['created_at'])
+    if isinstance(updated_request.get('updated_at'), str):
+        updated_request['updated_at'] = datetime.fromisoformat(updated_request['updated_at'])
+    if updated_request.get('approved_at') and isinstance(updated_request['approved_at'], str):
+        updated_request['approved_at'] = datetime.fromisoformat(updated_request['approved_at'])
+    return PaymentRequest(**updated_request)
+
+@api_router.get("/users", response_model=List[User])
+async def get_users(current_user: User = Depends(get_current_user)):
+    if current_user.role != "admin":
+        raise HTTPException(status_code=403, detail="Only admin can view users")
+    users = await db.users.find({}, {"_id": 0, "password": 0}).to_list(1000)
+    for user in users:
+        if isinstance(user.get('created_at'), str):
+            user['created_at'] = datetime.fromisoformat(user['created_at'])
+    return users
+
 app.include_router(api_router)
 
 app.add_middleware(
@@ -77,7 +521,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Configure logging
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
