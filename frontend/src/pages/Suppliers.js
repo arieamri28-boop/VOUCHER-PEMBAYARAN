@@ -15,6 +15,7 @@ const API_URL = process.env.REACT_APP_BACKEND_URL + '/api';
 export default function Suppliers() {
   const { user } = useAuth();
   const [suppliers, setSuppliers] = useState([]);
+  const [banks, setBanks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
   const [showEdit, setShowEdit] = useState(false);
@@ -24,14 +25,17 @@ export default function Suppliers() {
     nama_supplier: '',
     alamat_lengkap: '',
     nomor_npwp: '',
+    nama_bank: '',
     nomor_rekening: '',
     nama_pemilik_rekening: '',
     email: '',
-    kontak_person: ''
+    nomor_kontak_person: '',
+    nama_kontak_person: ''
   });
 
   useEffect(() => {
     fetchSuppliers();
+    fetchBanks();
   }, []);
 
   const fetchSuppliers = async () => {
@@ -42,6 +46,15 @@ export default function Suppliers() {
       toast.error('Gagal memuat suppliers');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchBanks = async () => {
+    try {
+      const response = await axios.get(`${API_URL}/banks`);
+      setBanks(response.data);
+    } catch (error) {
+      console.error('Failed to fetch banks');
     }
   };
 
