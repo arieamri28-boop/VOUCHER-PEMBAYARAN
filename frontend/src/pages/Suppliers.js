@@ -25,12 +25,15 @@ export default function Suppliers() {
     nama_supplier: '',
     alamat_lengkap: '',
     nomor_npwp: '',
+      nama_bank: supplier.nama_bank,
     nama_bank: '',
     nomor_rekening: '',
     nama_pemilik_rekening: '',
     email: '',
-    nomor_kontak_person: '',
-    nama_kontak_person: ''
+    nomor_nomor_nomor_kontak_person: '',
+    nama_nomor_kontak_person: '',
+    nama_nomor_nomor_kontak_person: '',
+    nama_nomor_kontak_person: ''
   });
 
   useEffect(() => {
@@ -100,12 +103,15 @@ export default function Suppliers() {
       nama_supplier: '',
       alamat_lengkap: '',
       nomor_npwp: '',
+      nama_bank: supplier.nama_bank,
       nama_bank: '',
       nomor_rekening: '',
       nama_pemilik_rekening: '',
       email: '',
-      nomor_kontak_person: '',
-      nama_kontak_person: ''
+      nomor_nomor_nomor_kontak_person: '',
+    nama_nomor_kontak_person: '',
+      nama_nomor_nomor_kontak_person: '',
+    nama_nomor_kontak_person: ''
     });
   };
 
@@ -119,8 +125,8 @@ export default function Suppliers() {
       nomor_rekening: supplier.nomor_rekening,
       nama_pemilik_rekening: supplier.nama_pemilik_rekening,
       email: supplier.email,
-      nomor_kontak_person: supplier.nomor_kontak_person,
-      nama_kontak_person: supplier.nama_kontak_person
+      nomor_nomor_kontak_person: supplier.nomor_kontak_person,
+      nama_nomor_kontak_person: supplier.nama_kontak_person
     });
     setShowEdit(true);
   };
@@ -201,7 +207,7 @@ export default function Suppliers() {
                       <Input
                         id="kontak"
                         value={formData.kontak_person}
-                        onChange={(e) => setFormData({ ...formData, kontak_person: e.target.value })}
+                        onChange={(e) => setFormData({ ...formData, nomor_kontak_person: e.target.value })}
                         required
                       />
                     </div>
@@ -250,7 +256,7 @@ export default function Suppliers() {
                       <th className="px-4 py-3 text-sm font-semibold">Nama Supplier</th>
                       <th className="px-4 py-3 text-sm font-semibold">Email</th>
                       <th className="px-4 py-3 text-sm font-semibold">NPWP</th>
-                      <th className="px-4 py-3 text-sm font-semibold">Kontak</th>
+                      <th className="px-4 py-3 text-sm font-semibold">Nama Kontak</th>
                       <th className="px-4 py-3 text-sm font-semibold">Actions</th>
                     </tr>
                   </thead>
@@ -260,7 +266,7 @@ export default function Suppliers() {
                         <td className="px-4 py-3 font-semibold">{supplier.nama_supplier}</td>
                         <td className="px-4 py-3">{supplier.email}</td>
                         <td className="px-4 py-3 font-mono text-sm">{supplier.nomor_npwp}</td>
-                        <td className="px-4 py-3">{supplier.kontak_person}</td>
+                        <td className="px-4 py-3">{supplier.nama_kontak_person}</td>
                         <td className="px-4 py-3">
                           <div className="flex gap-2">
                             <Button
@@ -393,7 +399,7 @@ export default function Suppliers() {
                   <Input
                     id="edit_kontak"
                     value={formData.kontak_person}
-                    onChange={(e) => setFormData({ ...formData, kontak_person: e.target.value })}
+                    onChange={(e) => setFormData({ ...formData, nomor_kontak_person: e.target.value })}
                     required
                   />
                 </div>
