@@ -73,9 +73,57 @@ class PurchaseOrder(BaseModel):
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
+class Supplier(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    nama_supplier: str
+    alamat_lengkap: str
+    nomor_npwp: str
+    nomor_rekening: str
+    nama_pemilik_rekening: str
+    email: EmailStr
+    kontak_person: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class SupplierCreate(BaseModel):
+    nama_supplier: str
+    alamat_lengkap: str
+    nomor_npwp: str
+    nomor_rekening: str
+    nama_pemilik_rekening: str
+    email: EmailStr
+    kontak_person: str
+
+class Company(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    nama_perusahaan: str
+    alamat_lengkap: str
+    nomor_npwp: str
+    nomor_rekening: str
+    nama_pemilik_rekening: str
+    email: EmailStr
+    kontak_person: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class CompanyCreate(BaseModel):
+    nama_perusahaan: str
+    alamat_lengkap: str
+    nomor_npwp: str
+    nomor_rekening: str
+    nama_pemilik_rekening: str
+    email: EmailStr
+    kontak_person: str
+
 class POCreate(BaseModel):
-    supplier_name: str
+    supplier_id: str
+    company_id: str
+    alamat_pengiriman: List[str]
+    termin_pembayaran: int
+    jenis_pengiriman: Literal["full", "partial"]
     items: List[dict]
+    has_ppn: bool = False
+    ppn_percentage: float = 0
     notes: Optional[str] = None
 
 class Invoice(BaseModel):
