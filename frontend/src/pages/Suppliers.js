@@ -25,15 +25,12 @@ export default function Suppliers() {
     nama_supplier: '',
     alamat_lengkap: '',
     nomor_npwp: '',
-      nama_bank: supplier.nama_bank,
     nama_bank: '',
     nomor_rekening: '',
     nama_pemilik_rekening: '',
     email: '',
-    nomor_nomor_nomor_kontak_person: '',
-    nama_nomor_kontak_person: '',
-    nama_nomor_nomor_kontak_person: '',
-    nama_nomor_kontak_person: ''
+    nomor_kontak_person: '',
+    nama_kontak_person: ''
   });
 
   useEffect(() => {
@@ -103,15 +100,12 @@ export default function Suppliers() {
       nama_supplier: '',
       alamat_lengkap: '',
       nomor_npwp: '',
-      nama_bank: supplier.nama_bank,
       nama_bank: '',
       nomor_rekening: '',
       nama_pemilik_rekening: '',
       email: '',
-      nomor_nomor_nomor_kontak_person: '',
-    nama_nomor_kontak_person: '',
-      nama_nomor_nomor_kontak_person: '',
-    nama_nomor_kontak_person: ''
+      nomor_kontak_person: '',
+      nama_kontak_person: ''
     });
   };
 
@@ -121,15 +115,128 @@ export default function Suppliers() {
       nama_supplier: supplier.nama_supplier,
       alamat_lengkap: supplier.alamat_lengkap,
       nomor_npwp: supplier.nomor_npwp,
-      nama_bank: supplier.nama_bank,
+      nama_bank: supplier.nama_bank || '',
       nomor_rekening: supplier.nomor_rekening,
       nama_pemilik_rekening: supplier.nama_pemilik_rekening,
       email: supplier.email,
-      nomor_nomor_kontak_person: supplier.nomor_kontak_person,
-      nama_nomor_kontak_person: supplier.nama_kontak_person
+      nomor_kontak_person: supplier.nomor_kontak_person || '',
+      nama_kontak_person: supplier.nama_kontak_person || ''
     });
     setShowEdit(true);
   };
+
+  const FormFields = ({ idPrefix = '' }) => (
+    <>
+      <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Label htmlFor={`${idPrefix}nama_supplier`}>Nama Supplier *</Label>
+          <Input
+            id={`${idPrefix}nama_supplier`}
+            value={formData.nama_supplier}
+            onChange={(e) => setFormData({ ...formData, nama_supplier: e.target.value })}
+            required
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor={`${idPrefix}email`}>Email *</Label>
+          <Input
+            id={`${idPrefix}email`}
+            type="email"
+            value={formData.email}
+            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+            required
+          />
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor={`${idPrefix}alamat`}>Alamat Lengkap *</Label>
+        <textarea
+          id={`${idPrefix}alamat`}
+          className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+          value={formData.alamat_lengkap}
+          onChange={(e) => setFormData({ ...formData, alamat_lengkap: e.target.value })}
+          required
+        />
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Label htmlFor={`${idPrefix}npwp`}>Nomor NPWP *</Label>
+          <Input
+            id={`${idPrefix}npwp`}
+            value={formData.nomor_npwp}
+            onChange={(e) => setFormData({ ...formData, nomor_npwp: e.target.value })}
+            required
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor={`${idPrefix}bank`}>Nama Bank *</Label>
+          <select
+            id={`${idPrefix}bank`}
+            className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+            value={formData.nama_bank}
+            onChange={(e) => setFormData({ ...formData, nama_bank: e.target.value })}
+            required
+          >
+            <option value="">-- Pilih Bank --</option>
+            {banks.map(bank => (
+              <option key={bank.kode} value={bank.nama_bank}>{bank.nama_bank}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Label htmlFor={`${idPrefix}rekening`}>Nomor Rekening *</Label>
+          <Input
+            id={`${idPrefix}rekening`}
+            value={formData.nomor_rekening}
+            onChange={(e) => setFormData({ ...formData, nomor_rekening: e.target.value })}
+            required
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor={`${idPrefix}pemilik`}>Nama Pemilik Rekening *</Label>
+          <Input
+            id={`${idPrefix}pemilik`}
+            value={formData.nama_pemilik_rekening}
+            onChange={(e) => setFormData({ ...formData, nama_pemilik_rekening: e.target.value })}
+            required
+          />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Label htmlFor={`${idPrefix}nomor_kontak`}>Nomor Kontak Person * (10-13 digit)</Label>
+          <Input
+            id={`${idPrefix}nomor_kontak`}
+            type="tel"
+            pattern="[0-9]{10,13}"
+            maxLength="13"
+            value={formData.nomor_kontak_person}
+            onChange={(e) => setFormData({ ...formData, nomor_kontak_person: e.target.value.replace(/[^0-9]/g, '') })}
+            placeholder="08123456789"
+            required
+          />
+          <p className="text-xs text-slate-500">Min 10 digit, Max 13 digit</p>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor={`${idPrefix}nama_kontak`}>Nama Kontak Person *</Label>
+          <Input
+            id={`${idPrefix}nama_kontak`}
+            type="text"
+            value={formData.nama_kontak_person}
+            onChange={(e) => setFormData({ ...formData, nama_kontak_person: e.target.value })}
+            placeholder="John Doe"
+            required
+          />
+        </div>
+      </div>
+    </>
+  );
 
   if (loading) {
     return (
@@ -153,87 +260,13 @@ export default function Suppliers() {
                   <Plus className="mr-2 h-4 w-4" /> Tambah Supplier
                 </Button>
               </DialogTrigger>
-              <DialogContent className="max-w-2xl">
+              <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                   <DialogTitle>Tambah Supplier Baru</DialogTitle>
                   <p className="text-sm text-slate-600">Semua field wajib diisi</p>
                 </DialogHeader>
                 <form onSubmit={handleCreate} className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="nama_supplier">Nama Supplier *</Label>
-                      <Input
-                        id="nama_supplier"
-                        value={formData.nama_supplier}
-                        onChange={(e) => setFormData({ ...formData, nama_supplier: e.target.value })}
-                        required
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="email">Email *</Label>
-                      <Input
-                        id="email"
-                        type="email"
-                        value={formData.email}
-                        onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="alamat">Alamat Lengkap *</Label>
-                    <textarea
-                      id="alamat"
-                      className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                      value={formData.alamat_lengkap}
-                      onChange={(e) => setFormData({ ...formData, alamat_lengkap: e.target.value })}
-                      required
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="npwp">Nomor NPWP *</Label>
-                      <Input
-                        id="npwp"
-                        value={formData.nomor_npwp}
-                        onChange={(e) => setFormData({ ...formData, nomor_npwp: e.target.value })}
-                        required
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="kontak">Kontak Person *</Label>
-                      <Input
-                        id="kontak"
-                        value={formData.kontak_person}
-                        onChange={(e) => setFormData({ ...formData, nomor_kontak_person: e.target.value })}
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="rekening">Nomor Rekening *</Label>
-                      <Input
-                        id="rekening"
-                        value={formData.nomor_rekening}
-                        onChange={(e) => setFormData({ ...formData, nomor_rekening: e.target.value })}
-                        required
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="pemilik">Nama Pemilik Rekening *</Label>
-                      <Input
-                        id="pemilik"
-                        value={formData.nama_pemilik_rekening}
-                        onChange={(e) => setFormData({ ...formData, nama_pemilik_rekening: e.target.value })}
-                        required
-                      />
-                    </div>
-                  </div>
-
+                  <FormFields idPrefix="create_" />
                   <Button type="submit" className="w-full" data-testid="submit-supplier-button">
                     Simpan Supplier
                   </Button>
@@ -255,7 +288,7 @@ export default function Suppliers() {
                     <tr className="bg-slate-50 text-left">
                       <th className="px-4 py-3 text-sm font-semibold">Nama Supplier</th>
                       <th className="px-4 py-3 text-sm font-semibold">Email</th>
-                      <th className="px-4 py-3 text-sm font-semibold">NPWP</th>
+                      <th className="px-4 py-3 text-sm font-semibold">Bank</th>
                       <th className="px-4 py-3 text-sm font-semibold">Nama Kontak</th>
                       <th className="px-4 py-3 text-sm font-semibold">Actions</th>
                     </tr>
@@ -265,8 +298,8 @@ export default function Suppliers() {
                       <tr key={supplier.id} className="border-b hover:bg-slate-50">
                         <td className="px-4 py-3 font-semibold">{supplier.nama_supplier}</td>
                         <td className="px-4 py-3">{supplier.email}</td>
-                        <td className="px-4 py-3 font-mono text-sm">{supplier.nomor_npwp}</td>
-                        <td className="px-4 py-3">{supplier.nama_kontak_person}</td>
+                        <td className="px-4 py-3 text-sm">{supplier.nama_bank || '-'}</td>
+                        <td className="px-4 py-3">{supplier.nama_kontak_person || '-'}</td>
                         <td className="px-4 py-3">
                           <div className="flex gap-2">
                             <Button
@@ -299,7 +332,6 @@ export default function Suppliers() {
           </CardContent>
         </Card>
 
-        {/* Detail Dialog */}
         <Dialog open={showDetail} onOpenChange={setShowDetail}>
           <DialogContent className="max-w-2xl">
             <DialogHeader>
@@ -326,8 +358,8 @@ export default function Suppliers() {
                     <p className="font-mono">{selectedSupplier.nomor_npwp}</p>
                   </div>
                   <div>
-                    <p className="text-sm text-slate-600">Kontak Person</p>
-                    <p>{selectedSupplier.kontak_person}</p>
+                    <p className="text-sm text-slate-600">Bank</p>
+                    <p className="font-semibold">{selectedSupplier.nama_bank || '-'}</p>
                   </div>
                   <div>
                     <p className="text-sm text-slate-600">Nomor Rekening</p>
@@ -337,95 +369,28 @@ export default function Suppliers() {
                     <p className="text-sm text-slate-600">Nama Pemilik Rekening</p>
                     <p>{selectedSupplier.nama_pemilik_rekening}</p>
                   </div>
+                  <div>
+                    <p className="text-sm text-slate-600">Nomor Kontak Person</p>
+                    <p className="font-mono">{selectedSupplier.nomor_kontak_person || '-'}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-slate-600">Nama Kontak Person</p>
+                    <p>{selectedSupplier.nama_kontak_person || '-'}</p>
+                  </div>
                 </div>
               </div>
             )}
           </DialogContent>
         </Dialog>
 
-        {/* Edit Dialog */}
         <Dialog open={showEdit} onOpenChange={setShowEdit}>
-          <DialogContent className="max-w-2xl">
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Edit Supplier</DialogTitle>
               <p className="text-sm text-slate-600">Update data supplier</p>
             </DialogHeader>
             <form onSubmit={handleEdit} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="edit_nama_supplier">Nama Supplier *</Label>
-                  <Input
-                    id="edit_nama_supplier"
-                    value={formData.nama_supplier}
-                    onChange={(e) => setFormData({ ...formData, nama_supplier: e.target.value })}
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="edit_email">Email *</Label>
-                  <Input
-                    id="edit_email"
-                    type="email"
-                    value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="edit_alamat">Alamat Lengkap *</Label>
-                <textarea
-                  id="edit_alamat"
-                  className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                  value={formData.alamat_lengkap}
-                  onChange={(e) => setFormData({ ...formData, alamat_lengkap: e.target.value })}
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="edit_npwp">Nomor NPWP *</Label>
-                  <Input
-                    id="edit_npwp"
-                    value={formData.nomor_npwp}
-                    onChange={(e) => setFormData({ ...formData, nomor_npwp: e.target.value })}
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="edit_kontak">Kontak Person *</Label>
-                  <Input
-                    id="edit_kontak"
-                    value={formData.kontak_person}
-                    onChange={(e) => setFormData({ ...formData, nomor_kontak_person: e.target.value })}
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="edit_rekening">Nomor Rekening *</Label>
-                  <Input
-                    id="edit_rekening"
-                    value={formData.nomor_rekening}
-                    onChange={(e) => setFormData({ ...formData, nomor_rekening: e.target.value })}
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="edit_pemilik">Nama Pemilik Rekening *</Label>
-                  <Input
-                    id="edit_pemilik"
-                    value={formData.nama_pemilik_rekening}
-                    onChange={(e) => setFormData({ ...formData, nama_pemilik_rekening: e.target.value })}
-                    required
-                  />
-                </div>
-              </div>
-
+              <FormFields idPrefix="edit_" />
               <Button type="submit" className="w-full">
                 Update Supplier
               </Button>
