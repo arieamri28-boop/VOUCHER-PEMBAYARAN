@@ -117,20 +117,24 @@ class Company(BaseModel):
     nama_perusahaan: str
     alamat_lengkap: str
     nomor_npwp: str
+    nama_bank: str
     nomor_rekening: str
     nama_pemilik_rekening: str
     email: EmailStr
-    kontak_person: str
+    nomor_kontak_person: str
+    nama_kontak_person: str
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class CompanyCreate(BaseModel):
     nama_perusahaan: str
     alamat_lengkap: str
     nomor_npwp: str
+    nama_bank: str
     nomor_rekening: str
     nama_pemilik_rekening: str
     email: EmailStr
-    kontak_person: str
+    nomor_kontak_person: str
+    nama_kontak_person: str
 
 class POCreate(BaseModel):
     supplier_id: str
