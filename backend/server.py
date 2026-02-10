@@ -450,17 +450,45 @@ async def create_purchase_order(po_data: POCreate, current_user: User = Depends(
     if current_user.role != "purchasing":
         raise HTTPException(status_code=403, detail="Only purchasing users can create POs")
     
+    supplier = await db.suppliers.find_one({"id": po_data.supplier_id}, {"_id": 0})
+    if not supplier:
+        raise HTTPException(status_code=404, detail="Supplier not found")
+    
+    company = await db.companies.find_one({"id": po_data.company_id}, {"_id": 0})
+    if not company:
+        raise HTTPException(status_code=404, detail="Company not found")
+    
     count = await db.purchase_orders.count_documents({})
+    
+    subtotal = sum(item.get('quantity', 0) * item.get('unit_price', 0) for item in po_data.items)
+    ppn_amount = 0
+    if po_data.has_ppn:
+        ppn_amount = subtotal * (po_data.ppn_percentage / 100)
+    total_amount = subtotal + ppn_amount
+    
     po = PurchaseOrder(
         po_number=f"PO-{count + 1:05d}",
-        supplier_name=po_data.supplier_name,
+        supplier_id=po_data.supplier_id,
+        supplier_name=supplier['nama_supplier'],
+        supplier_data=supplier,
+        company_id=po_data.company_id,
+        company_name=company['nama_perusahaan'],
+        company_data=company,
+        alamat_pengiriman=po_data.alamat_pengiriman,
+        termin_pembayaran=po_data.termin_pembayaran,
+        jenis_pengiriman=po_data.jenis_pengiriman,
         items=po_data.items,
-        total_amount=sum(item.get('quantity', 0) * item.get('unit_price', 0) for item in po_data.items),
+        subtotal=subtotal,
+        has_ppn=po_data.has_ppn,
+        ppn_percentage=po_data.ppn_percentage,
+        ppn_amount=ppn_amount,
+        total_amount=total_amount,
         created_by=current_user.id,
         created_by_name=current_user.name,
         notes=po_data.notes
     )
     doc = po.model_dump()
+    doc['po_date'] = doc['po_date'].isoformat()
     doc['created_at'] = doc['created_at'].isoformat()
     doc['updated_at'] = doc['updated_at'].isoformat()
     await db.purchase_orders.insert_one(doc)
