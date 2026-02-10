@@ -43,7 +43,8 @@ export default function Companies() {
       const response = await axios.get(`${API_URL}/companies`);
       setCompanies(response.data);
     } catch (error) {
-      toast.error('Gagal memuat companies');
+      console.error('Failed to fetch companies:', error);
+      // Don't show error toast if it's just empty data
     } finally {
       setLoading(false);
     }
