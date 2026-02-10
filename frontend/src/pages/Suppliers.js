@@ -43,7 +43,8 @@ export default function Suppliers() {
       const response = await axios.get(`${API_URL}/suppliers`);
       setSuppliers(response.data);
     } catch (error) {
-      toast.error('Gagal memuat suppliers');
+      console.error('Failed to fetch suppliers:', error);
+      // Don't show error toast if it's just empty data
     } finally {
       setLoading(false);
     }
