@@ -30,6 +30,8 @@ export default function Layout({ children }) {
 
   const menuItems = [
     { name: 'Dashboard', path: '/', icon: Home, roles: ['purchasing', 'gudang', 'account_payable', 'internal', 'approval', 'admin'] },
+    { name: 'Suppliers', path: '/suppliers', icon: Users, roles: ['purchasing', 'gudang', 'admin'] },
+    { name: 'Companies', path: '/companies', icon: Users, roles: ['purchasing', 'gudang', 'admin'] },
     { name: 'Purchase Orders', path: '/purchase-orders', icon: FileText, roles: ['purchasing', 'gudang', 'admin'] },
     { name: 'Invoices', path: '/invoices', icon: Receipt, roles: ['gudang', 'account_payable', 'admin'] },
     { name: 'Payment Requests', path: '/payment-requests', icon: DollarSign, roles: ['account_payable', 'internal', 'approval', 'admin'] },
