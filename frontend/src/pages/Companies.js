@@ -22,7 +22,7 @@ export default function Companys() {
   const [showDetail, setShowDetail] = useState(false);
   const [selectedCompany, setSelectedCompany] = useState(null);
   const [formData, setFormData] = useState({
-    nama_company: '',
+    nama_perusahaan: '',
     alamat_lengkap: '',
     nomor_npwp: '',
     nama_bank: '',
@@ -97,7 +97,7 @@ export default function Companys() {
 
   const resetForm = () => {
     setFormData({
-      nama_company: '',
+      nama_perusahaan: '',
       alamat_lengkap: '',
       nomor_npwp: '',
       nama_bank: '',
@@ -112,7 +112,7 @@ export default function Companys() {
   const openEdit = (company) => {
     setSelectedCompany(company);
     setFormData({
-      nama_company: company.nama_company,
+      nama_perusahaan: company.nama_perusahaan,
       alamat_lengkap: company.alamat_lengkap,
       nomor_npwp: company.nomor_npwp,
       nama_bank: company.nama_bank || '',
@@ -129,11 +129,11 @@ export default function Companys() {
     <>
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
-          <Label htmlFor={`${idPrefix}nama_company`}>Nama Company *</Label>
+          <Label htmlFor={`${idPrefix}nama_perusahaan`}>Nama Company *</Label>
           <Input
-            id={`${idPrefix}nama_company`}
-            value={formData.nama_company}
-            onChange={(e) => setFormData({ ...formData, nama_company: e.target.value })}
+            id={`${idPrefix}nama_perusahaan`}
+            value={formData.nama_perusahaan}
+            onChange={(e) => setFormData({ ...formData, nama_perusahaan: e.target.value })}
             required
           />
         </div>
@@ -296,7 +296,7 @@ export default function Companys() {
                   <tbody>
                     {companys.map((company) => (
                       <tr key={company.id} className="border-b hover:bg-slate-50">
-                        <td className="px-4 py-3 font-semibold">{company.nama_company}</td>
+                        <td className="px-4 py-3 font-semibold">{company.nama_perusahaan}</td>
                         <td className="px-4 py-3">{company.email}</td>
                         <td className="px-4 py-3 text-sm">{company.nama_bank || '-'}</td>
                         <td className="px-4 py-3">{company.nama_kontak_person || '-'}</td>
@@ -343,7 +343,7 @@ export default function Companys() {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <p className="text-sm text-slate-600">Nama Company</p>
-                    <p className="font-semibold">{selectedCompany.nama_company}</p>
+                    <p className="font-semibold">{selectedCompany.nama_perusahaan}</p>
                   </div>
                   <div>
                     <p className="text-sm text-slate-600">Email</p>
