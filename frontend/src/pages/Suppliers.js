@@ -51,10 +51,13 @@ export default function Suppliers() {
 
   const fetchBanks = async () => {
     try {
+      console.log('Fetching banks from:', `${API_URL}/banks`);
       const response = await axios.get(`${API_URL}/banks`);
+      console.log('Banks received:', response.data.length);
       setBanks(response.data);
     } catch (error) {
-      console.error('Failed to fetch banks');
+      console.error('Failed to fetch banks:', error);
+      toast.error('Gagal memuat data bank');
     }
   };
 
