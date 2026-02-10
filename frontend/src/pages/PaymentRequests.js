@@ -137,6 +137,7 @@ export default function PaymentRequests() {
               <DialogContent className="max-w-lg">
                 <DialogHeader>
                   <DialogTitle>Buat Payment Request Baru</DialogTitle>
+                  <p className="text-sm text-slate-600">Ajukan pembayaran baru</p>
                 </DialogHeader>
                 <form onSubmit={handleCreate} className="space-y-4">
                   <div className="space-y-2">
