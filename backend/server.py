@@ -282,6 +282,116 @@ async def login(credentials: UserLogin):
 async def get_me(current_user: User = Depends(get_current_user)):
     return current_user
 
+@api_router.post("/suppliers", response_model=Supplier)
+async def create_supplier(supplier_data: SupplierCreate, current_user: User = Depends(get_current_user)):
+    if current_user.role not in ["purchasing", "admin"]:
+        raise HTTPException(status_code=403, detail="Unauthorized")
+    
+    supplier = Supplier(**supplier_data.model_dump())
+    doc = supplier.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    await db.suppliers.insert_one(doc)
+    return supplier
+
+@api_router.get("/suppliers", response_model=List[Supplier])
+async def get_suppliers(current_user: User = Depends(get_current_user)):
+    suppliers = await db.suppliers.find({}, {"_id": 0}).to_list(1000)
+    for s in suppliers:
+        if isinstance(s.get('created_at'), str):
+            s['created_at'] = datetime.fromisoformat(s['created_at'])
+    return suppliers
+
+@api_router.get("/suppliers/{supplier_id}", response_model=Supplier)
+async def get_supplier(supplier_id: str, current_user: User = Depends(get_current_user)):
+    supplier = await db.suppliers.find_one({"id": supplier_id}, {"_id": 0})
+    if not supplier:
+        raise HTTPException(status_code=404, detail="Supplier not found")
+    if isinstance(supplier.get('created_at'), str):
+        supplier['created_at'] = datetime.fromisoformat(supplier['created_at'])
+    return Supplier(**supplier)
+
+@api_router.put("/suppliers/{supplier_id}", response_model=Supplier)
+async def update_supplier(supplier_id: str, supplier_data: SupplierCreate, current_user: User = Depends(get_current_user)):
+    if current_user.role not in ["purchasing", "admin"]:
+        raise HTTPException(status_code=403, detail="Unauthorized")
+    
+    supplier = await db.suppliers.find_one({"id": supplier_id}, {"_id": 0})
+    if not supplier:
+        raise HTTPException(status_code=404, detail="Supplier not found")
+    
+    update_data = supplier_data.model_dump()
+    await db.suppliers.update_one({"id": supplier_id}, {"$set": update_data})
+    
+    updated_supplier = await db.suppliers.find_one({"id": supplier_id}, {"_id": 0})
+    if isinstance(updated_supplier.get('created_at'), str):
+        updated_supplier['created_at'] = datetime.fromisoformat(updated_supplier['created_at'])
+    return Supplier(**updated_supplier)
+
+@api_router.delete("/suppliers/{supplier_id}")
+async def delete_supplier(supplier_id: str, current_user: User = Depends(get_current_user)):
+    if current_user.role not in ["purchasing", "admin"]:
+        raise HTTPException(status_code=403, detail="Unauthorized")
+    
+    result = await db.suppliers.delete_one({"id": supplier_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Supplier not found")
+    return {"message": "Supplier deleted"}
+
+@api_router.post("/companies", response_model=Company)
+async def create_company(company_data: CompanyCreate, current_user: User = Depends(get_current_user)):
+    if current_user.role not in ["purchasing", "admin"]:
+        raise HTTPException(status_code=403, detail="Unauthorized")
+    
+    company = Company(**company_data.model_dump())
+    doc = company.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    await db.companies.insert_one(doc)
+    return company
+
+@api_router.get("/companies", response_model=List[Company])
+async def get_companies(current_user: User = Depends(get_current_user)):
+    companies = await db.companies.find({}, {"_id": 0}).to_list(1000)
+    for c in companies:
+        if isinstance(c.get('created_at'), str):
+            c['created_at'] = datetime.fromisoformat(c['created_at'])
+    return companies
+
+@api_router.get("/companies/{company_id}", response_model=Company)
+async def get_company(company_id: str, current_user: User = Depends(get_current_user)):
+    company = await db.companies.find_one({"id": company_id}, {"_id": 0})
+    if not company:
+        raise HTTPException(status_code=404, detail="Company not found")
+    if isinstance(company.get('created_at'), str):
+        company['created_at'] = datetime.fromisoformat(company['created_at'])
+    return Company(**company)
+
+@api_router.put("/companies/{company_id}", response_model=Company)
+async def update_company(company_id: str, company_data: CompanyCreate, current_user: User = Depends(get_current_user)):
+    if current_user.role not in ["purchasing", "admin"]:
+        raise HTTPException(status_code=403, detail="Unauthorized")
+    
+    company = await db.companies.find_one({"id": company_id}, {"_id": 0})
+    if not company:
+        raise HTTPException(status_code=404, detail="Company not found")
+    
+    update_data = company_data.model_dump()
+    await db.companies.update_one({"id": company_id}, {"$set": update_data})
+    
+    updated_company = await db.companies.find_one({"id": company_id}, {"_id": 0})
+    if isinstance(updated_company.get('created_at'), str):
+        updated_company['created_at'] = datetime.fromisoformat(updated_company['created_at'])
+    return Company(**updated_company)
+
+@api_router.delete("/companies/{company_id}")
+async def delete_company(company_id: str, current_user: User = Depends(get_current_user)):
+    if current_user.role not in ["purchasing", "admin"]:
+        raise HTTPException(status_code=403, detail="Unauthorized")
+    
+    result = await db.companies.delete_one({"id": company_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Company not found")
+    return {"message": "Company deleted"}
+
 @api_router.get("/dashboard", response_model=DashboardStats)
 async def get_dashboard(current_user: User = Depends(get_current_user)):
     stats = DashboardStats(
