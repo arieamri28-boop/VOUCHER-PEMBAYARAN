@@ -294,6 +294,7 @@ export default function PaymentRequests() {
           <DialogContent className="max-w-2xl">
             <DialogHeader>
               <DialogTitle>Detail Payment Request</DialogTitle>
+              <p className="text-sm text-slate-600">Informasi lengkap payment request</p>
             </DialogHeader>
             {selectedRequest && (
               <div className="space-y-4">
