@@ -12,9 +12,9 @@ import { toast } from 'sonner';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL + '/api';
 
-export default function Companys() {
+export default function Companies() {
   const { user } = useAuth();
-  const [companys, setCompanys] = useState([]);
+  const [companies, setCompanies] = useState([]);
   const [banks, setBanks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
@@ -34,16 +34,16 @@ export default function Companys() {
   });
 
   useEffect(() => {
-    fetchCompanys();
+    fetchCompanies();
     fetchBanks();
   }, []);
 
-  const fetchCompanys = async () => {
+  const fetchCompanies = async () => {
     try {
-      const response = await axios.get(`${API_URL}/companys`);
-      setCompanys(response.data);
+      const response = await axios.get(`${API_URL}/companies`);
+      setCompanies(response.data);
     } catch (error) {
-      toast.error('Gagal memuat companys');
+      toast.error('Gagal memuat companies');
     } finally {
       setLoading(false);
     }
@@ -64,11 +64,11 @@ export default function Companys() {
   const handleCreate = async (e) => {
     e.preventDefault();
     try {
-      await axios.post(`${API_URL}/companys`, formData);
+      await axios.post(`${API_URL}/companies`, formData);
       toast.success('Company berhasil ditambahkan!');
       setShowCreate(false);
       resetForm();
-      fetchCompanys();
+      fetchCompanies();
     } catch (error) {
       toast.error(error.response?.data?.detail || 'Gagal menambahkan company');
     }
@@ -77,11 +77,11 @@ export default function Companys() {
   const handleEdit = async (e) => {
     e.preventDefault();
     try {
-      await axios.put(`${API_URL}/companys/${selectedCompany.id}`, formData);
+      await axios.put(`${API_URL}/companies/${selectedCompany.id}`, formData);
       toast.success('Company berhasil diupdate!');
       setShowEdit(false);
       resetForm();
-      fetchCompanys();
+      fetchCompanies();
     } catch (error) {
       toast.error('Gagal update company');
     }
@@ -90,9 +90,9 @@ export default function Companys() {
   const handleDelete = async (companyId) => {
     if (!window.confirm('Yakin ingin menghapus company ini?')) return;
     try {
-      await axios.delete(`${API_URL}/companys/${companyId}`);
+      await axios.delete(`${API_URL}/companies/${companyId}`);
       toast.success('Company berhasil dihapus!');
-      fetchCompanys();
+      fetchCompanies();
     } catch (error) {
       toast.error('Gagal menghapus company');
     }
@@ -253,7 +253,7 @@ export default function Companys() {
 
   return (
     <Layout>
-      <div className="space-y-6" data-testid="companys-page">
+      <div className="space-y-6" data-testid="companies-page">
         <div className="flex items-center justify-between">
           <h1 className="text-3xl font-bold" style={{ fontFamily: 'Manrope, sans-serif' }}>Database Company</h1>
           {['purchasing', 'admin'].includes(user?.role) && (
@@ -284,7 +284,7 @@ export default function Companys() {
             <CardTitle>Daftar Company</CardTitle>
           </CardHeader>
           <CardContent>
-            {companys.length > 0 ? (
+            {companies.length > 0 ? (
               <div className="overflow-x-auto">
                 <table className="w-full">
                   <thead>
@@ -297,7 +297,7 @@ export default function Companys() {
                     </tr>
                   </thead>
                   <tbody>
-                    {companys.map((company) => (
+                    {companies.map((company) => (
                       <tr key={company.id} className="border-b hover:bg-slate-50">
                         <td className="px-4 py-3 font-semibold">{company.nama_perusahaan}</td>
                         <td className="px-4 py-3">{company.email}</td>
