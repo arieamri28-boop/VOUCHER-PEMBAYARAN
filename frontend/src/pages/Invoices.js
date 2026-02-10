@@ -323,6 +323,7 @@ export default function Invoices() {
           <DialogContent className="max-w-2xl">
             <DialogHeader>
               <DialogTitle>Detail Invoice</DialogTitle>
+              <p className="text-sm text-slate-600">Informasi lengkap invoice</p>
             </DialogHeader>
             {selectedInvoice && (
               <div className="space-y-4">
