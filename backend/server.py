@@ -501,6 +501,8 @@ async def get_purchase_orders(current_user: User = Depends(get_current_user)):
         query = {"created_by": current_user.id}
     pos = await db.purchase_orders.find(query, {"_id": 0}).to_list(1000)
     for po in pos:
+        if isinstance(po.get('po_date'), str):
+            po['po_date'] = datetime.fromisoformat(po['po_date'])
         if isinstance(po.get('created_at'), str):
             po['created_at'] = datetime.fromisoformat(po['created_at'])
         if isinstance(po.get('updated_at'), str):
@@ -512,6 +514,8 @@ async def get_purchase_order(po_id: str, current_user: User = Depends(get_curren
     po = await db.purchase_orders.find_one({"id": po_id}, {"_id": 0})
     if not po:
         raise HTTPException(status_code=404, detail="Purchase order not found")
+    if isinstance(po.get('po_date'), str):
+        po['po_date'] = datetime.fromisoformat(po['po_date'])
     if isinstance(po.get('created_at'), str):
         po['created_at'] = datetime.fromisoformat(po['created_at'])
     if isinstance(po.get('updated_at'), str):
