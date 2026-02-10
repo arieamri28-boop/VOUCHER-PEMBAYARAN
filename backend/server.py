@@ -290,6 +290,11 @@ async def login(credentials: UserLogin):
 async def get_me(current_user: User = Depends(get_current_user)):
     return current_user
 
+@api_router.get("/banks")
+async def get_banks():
+    banks = await db.banks.find({}, {"_id": 0}).to_list(1000)
+    return banks
+
 @api_router.post("/suppliers", response_model=Supplier)
 async def create_supplier(supplier_data: SupplierCreate, current_user: User = Depends(get_current_user)):
     if current_user.role not in ["purchasing", "admin"]:
