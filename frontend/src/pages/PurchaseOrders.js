@@ -604,87 +604,104 @@ export default function PurchaseOrders() {
         </div>
         <div className="border rounded-lg p-3 space-y-3">
           {formData.items.map((item, index) => (
-            <div key={index} className="grid grid-cols-12 gap-2 items-end pb-3 border-b last:border-b-0 last:pb-0">
-              <div className={formData.jenis_pengiriman === 'partial' ? 'col-span-3' : 'col-span-4'}>
-                <Label className="text-xs">Nama Item</Label>
-                <Input
-                  value={item.name}
-                  onChange={(e) => handleItemChange(index, 'name', e.target.value)}
-                  placeholder="Nama item"
-                  required
-                />
-              </div>
-              <div className="col-span-2">
-                <Label className="text-xs">Satuan</Label>
-                <Select 
-                  value={item.satuan || 'pcs'} 
-                  onValueChange={(value) => handleItemChange(index, 'satuan', value)}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Satuan" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="pcs">Pcs</SelectItem>
-                    <SelectItem value="unit">Unit</SelectItem>
-                    <SelectItem value="box">Box</SelectItem>
-                    <SelectItem value="pack">Pack</SelectItem>
-                    <SelectItem value="set">Set</SelectItem>
-                    <SelectItem value="lusin">Lusin</SelectItem>
-                    <SelectItem value="kg">Kg</SelectItem>
-                    <SelectItem value="gram">Gram</SelectItem>
-                    <SelectItem value="liter">Liter</SelectItem>
-                    <SelectItem value="meter">Meter</SelectItem>
-                    <SelectItem value="roll">Roll</SelectItem>
-                    <SelectItem value="rim">Rim</SelectItem>
-                    <SelectItem value="lembar">Lembar</SelectItem>
-                    <SelectItem value="karton">Karton</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="col-span-2">
-                <Label className="text-xs">Qty</Label>
-                <Input
-                  type="text"
-                  inputMode="numeric"
-                  value={item.quantity_display || formatNumber(item.quantity)}
-                  onChange={(e) => handleItemChange(index, 'quantity', e.target.value)}
-                  required
-                />
-              </div>
-              <div className="col-span-3">
-                <Label className="text-xs">Harga Satuan (Rp)</Label>
-                <Input
-                  type="text"
-                  inputMode="numeric"
-                  value={item.unit_price_display || formatNumber(item.unit_price)}
-                  onChange={(e) => handleItemChange(index, 'unit_price', e.target.value)}
-                  placeholder="0"
-                  required
-                />
-              </div>
-              {formData.jenis_pengiriman === 'partial' && (
-                <div className="col-span-1">
-                  <Label className="text-xs">Tgl Kirim</Label>
+            <div key={index} className="space-y-2 pb-3 border-b last:border-b-0 last:pb-0">
+              <div className="grid grid-cols-12 gap-2 items-end">
+                <div className="col-span-5">
+                  <Label className="text-xs">Nama Item</Label>
                   <Input
-                    type="date"
-                    value={item.delivery_date}
-                    onChange={(e) => handleItemChange(index, 'delivery_date', e.target.value)}
-                    min={today}
+                    value={item.name}
+                    onChange={(e) => handleItemChange(index, 'name', e.target.value)}
+                    placeholder="NAMA ITEM"
+                    style={{ textTransform: 'uppercase' }}
+                    required
                   />
                 </div>
-              )}
-              <div className="col-span-1">
-                {formData.items.length > 1 && (
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => handleRemoveItem(index)}
+                <div className="col-span-2">
+                  <Label className="text-xs">Satuan</Label>
+                  <Select 
+                    value={item.satuan || 'pcs'} 
+                    onValueChange={(value) => handleItemChange(index, 'satuan', value)}
                   >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                )}
+                    <SelectTrigger>
+                      <SelectValue placeholder="Satuan" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="pcs">Pcs</SelectItem>
+                      <SelectItem value="unit">Unit</SelectItem>
+                      <SelectItem value="box">Box</SelectItem>
+                      <SelectItem value="pack">Pack</SelectItem>
+                      <SelectItem value="set">Set</SelectItem>
+                      <SelectItem value="lusin">Lusin</SelectItem>
+                      <SelectItem value="kg">Kg</SelectItem>
+                      <SelectItem value="gram">Gram</SelectItem>
+                      <SelectItem value="liter">Liter</SelectItem>
+                      <SelectItem value="meter">Meter</SelectItem>
+                      <SelectItem value="roll">Roll</SelectItem>
+                      <SelectItem value="rim">Rim</SelectItem>
+                      <SelectItem value="lembar">Lembar</SelectItem>
+                      <SelectItem value="karton">Karton</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="col-span-2">
+                  <Label className="text-xs">Qty</Label>
+                  <Input
+                    type="text"
+                    inputMode="numeric"
+                    value={item.quantity_display || formatNumber(item.quantity)}
+                    onChange={(e) => handleItemChange(index, 'quantity', e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="col-span-2">
+                  <Label className="text-xs">Harga (Rp)</Label>
+                  <Input
+                    type="text"
+                    inputMode="numeric"
+                    value={item.unit_price_display || formatNumber(item.unit_price)}
+                    onChange={(e) => handleItemChange(index, 'unit_price', e.target.value)}
+                    placeholder="0"
+                    required
+                  />
+                </div>
+                <div className="col-span-1">
+                  {formData.items.length > 1 && (
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => handleRemoveItem(index)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  )}
+                </div>
               </div>
+              {formData.jenis_pengiriman === 'partial' && (
+                <div className="flex items-center gap-2">
+                  <Label className="text-xs whitespace-nowrap">Tanggal Kirim:</Label>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant="outline"
+                        className="w-[200px] justify-start text-left font-normal"
+                      >
+                        <CalendarIcon className="mr-2 h-4 w-4" />
+                        {item.delivery_date ? format(new Date(item.delivery_date), 'dd MMM yyyy', { locale: id }) : 'Pilih tanggal'}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                      <Calendar
+                        mode="single"
+                        selected={item.delivery_date ? new Date(item.delivery_date) : undefined}
+                        onSelect={(date) => handleItemChange(index, 'delivery_date', date ? format(date, 'yyyy-MM-dd') : '')}
+                        disabled={(date) => date < new Date()}
+                        initialFocus
+                      />
+                    </PopoverContent>
+                  </Popover>
+                </div>
+              )}
             </div>
           ))}
         </div>
