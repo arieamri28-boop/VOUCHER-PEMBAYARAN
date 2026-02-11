@@ -67,6 +67,7 @@ class PurchaseOrder(BaseModel):
     supplier_id: Optional[str] = None
     supplier_name: str
     supplier_data: Optional[dict] = None
+    email_supplier: Optional[str] = None
     company_id: Optional[str] = None
     company_name: Optional[str] = None
     company_data: Optional[dict] = None
