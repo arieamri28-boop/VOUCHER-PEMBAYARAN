@@ -119,6 +119,235 @@ export default function PurchaseOrders() {
     }
   };
 
+  // Sorting function
+  const handleSort = (field) => {
+    if (sortField === field) {
+      setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+  };
+
+  // Get sorted POs
+  const getSortedPOs = () => {
+    return [...pos].sort((a, b) => {
+      let aVal, bVal;
+      switch (sortField) {
+        case 'po_date':
+          aVal = new Date(a.po_date);
+          bVal = new Date(b.po_date);
+          break;
+        case 'supplier_name':
+          aVal = (a.supplier_name || '').toLowerCase();
+          bVal = (b.supplier_name || '').toLowerCase();
+          break;
+        case 'company_name':
+          aVal = (a.company_name || '').toLowerCase();
+          bVal = (b.company_name || '').toLowerCase();
+          break;
+        case 'status':
+          aVal = a.status || '';
+          bVal = b.status || '';
+          break;
+        default:
+          aVal = a[sortField];
+          bVal = b[sortField];
+      }
+      if (aVal < bVal) return sortDirection === 'asc' ? -1 : 1;
+      if (aVal > bVal) return sortDirection === 'asc' ? 1 : -1;
+      return 0;
+    });
+  };
+
+  // Sort icon component
+  const SortIcon = ({ field }) => {
+    if (sortField !== field) return <ArrowUpDown className="h-4 w-4 text-slate-400" />;
+    return sortDirection === 'asc' ? 
+      <ArrowUp className="h-4 w-4 text-blue-600" /> : 
+      <ArrowDown className="h-4 w-4 text-blue-600" />;
+  };
+
+  // Open partial delivery dialog
+  const openPartialDialog = (po) => {
+    setSelectedPO(po);
+    // Initialize partial items with received status
+    const items = (po.items || []).map((item, idx) => ({
+      ...item,
+      index: idx,
+      received: po.received_items?.[idx]?.received || false,
+      received_qty: po.received_items?.[idx]?.received_qty || item.quantity
+    }));
+    setPartialItems(items);
+    setShowPartial(true);
+  };
+
+  // Handle partial item checkbox change
+  const handlePartialItemChange = (index, field, value) => {
+    const newItems = [...partialItems];
+    newItems[index][field] = value;
+    setPartialItems(newItems);
+  };
+
+  // Confirm partial delivery
+  const handleConfirmPartial = async () => {
+    if (!tanggalTerima) {
+      toast.error('Pilih tanggal terima barang');
+      return;
+    }
+
+    try {
+      const response = await axios.patch(`${API_URL}/purchase-orders/${selectedPO.id}/confirm`, {
+        status: 'diterima_partial',
+        tanggal_terima: format(tanggalTerima, 'yyyy-MM-dd'),
+        received_items: partialItems
+      });
+      
+      toast.success('Partial delivery berhasil disimpan');
+      
+      // Print TTB for received items only
+      const receivedItems = partialItems.filter(item => item.received);
+      if (receivedItems.length > 0) {
+        printTandaTerimaPartial({ ...response.data, items: receivedItems });
+      }
+      
+      setShowPartial(false);
+      fetchPOs();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Gagal menyimpan partial delivery');
+    }
+  };
+
+  // Submit partial to AP (create invoice)
+  const handleSubmitToAP = async () => {
+    if (!tanggalTerima) {
+      toast.error('Pilih tanggal terima barang');
+      return;
+    }
+
+    const itemsToSubmit = partialItems.filter(item => item.received);
+    if (itemsToSubmit.length === 0) {
+      toast.error('Pilih minimal satu item untuk disubmit ke AP');
+      return;
+    }
+
+    try {
+      const response = await axios.post(`${API_URL}/purchase-orders/${selectedPO.id}/submit-to-ap`, {
+        tanggal_terima: format(tanggalTerima, 'yyyy-MM-dd'),
+        items_to_submit: itemsToSubmit.map(item => ({
+          name: item.name,
+          satuan: item.satuan,
+          quantity: item.received_qty || item.quantity,
+          unit_price: item.unit_price,
+          delivery_date: item.delivery_date
+        }))
+      });
+      
+      toast.success(`Invoice ${response.data.invoice_number} berhasil dibuat dan dikirim ke AP`);
+      setShowSubmitToAP(false);
+      setShowPartial(false);
+      fetchPOs();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Gagal submit ke AP');
+    }
+  };
+
+  // Print Tanda Terima for partial items
+  const printTandaTerimaPartial = (po) => {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('Popup diblokir');
+      return;
+    }
+    
+    const pageHeight = 99; // 1/3 A4 in mm ≈ 99mm
+    const systemDate = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Tanda Terima Barang - ${po.po_number}</title>
+        <style>
+          @page { size: A4; margin: 0; }
+          body { font-family: Calibri, 'Segoe UI', sans-serif; padding: 10px; text-transform: uppercase; font-size: 9pt; margin: 0; height: ${pageHeight}mm; box-sizing: border-box; }
+          .header { text-align: center; margin-bottom: 8px; border-bottom: 2px solid #16a34a; padding-bottom: 8px; }
+          .header h1 { margin: 0; color: #16a34a; font-size: 14pt; }
+          .header h2 { margin: 4px 0 0 0; font-size: 11pt; }
+          .info { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 9pt; }
+          .info p { margin: 2px 0; }
+          .badge { display: inline-block; background: #fef3c7; color: #d97706; padding: 2px 8px; border-radius: 4px; font-size: 8pt; font-weight: bold; }
+          table { width: 100%; border-collapse: collapse; margin-bottom: 8px; font-size: 9pt; }
+          th, td { border: 1px solid #d1d5db; padding: 4px 6px; text-align: left; }
+          th { background: #f0fdf4; font-size: 9pt; }
+          .total { background: #f0fdf4; padding: 6px; margin-bottom: 8px; text-align: right; font-weight: bold; }
+          .footer { text-align: right; font-size: 8pt; color: #6b7280; position: absolute; bottom: 10px; right: 10px; }
+          .lowercase { text-transform: lowercase; }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <h1>TANDA TERIMA BARANG (PARTIAL)</h1>
+          <h2>${(po.company_name || '').toUpperCase()}</h2>
+        </div>
+        <div class="info">
+          <div>
+            <p><strong>NO. PO:</strong> ${po.po_number}</p>
+            <p><strong>SUPPLIER:</strong> ${po.supplier_name}</p>
+            <p><strong>TGL TERIMA:</strong> ${po.tanggal_terima ? new Date(po.tanggal_terima).toLocaleDateString('id-ID') : '-'}</p>
+          </div>
+          <div style="text-align: right;">
+            <span class="badge">PARTIAL DELIVERY</span>
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 30px;">NO</th>
+              <th>NAMA ITEM</th>
+              <th style="width: 60px;">SATUAN</th>
+              <th style="width: 60px;">QTY TERIMA</th>
+              <th style="width: 90px;">HARGA</th>
+              <th style="width: 100px;">JUMLAH</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${(po.items || []).map((item, i) => `
+              <tr>
+                <td style="text-align: center;">${i + 1}</td>
+                <td>${item.name}</td>
+                <td style="text-align: center;">${(item.satuan || 'pcs').toUpperCase()}</td>
+                <td style="text-align: center;">${(item.received_qty || item.quantity).toLocaleString('id-ID')}</td>
+                <td style="text-align: right;">Rp ${(item.unit_price || 0).toLocaleString('id-ID')}</td>
+                <td style="text-align: right;">Rp ${((item.received_qty || item.quantity) * (item.unit_price || 0)).toLocaleString('id-ID')}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+        <div class="total">
+          TOTAL: Rp ${(po.items || []).reduce((sum, item) => sum + ((item.received_qty || item.quantity) * (item.unit_price || 0)), 0).toLocaleString('id-ID')}
+        </div>
+        <div style="display: flex; justify-content: space-around; margin-top: 15px;">
+          <div style="text-align: center; width: 120px;">
+            <p style="margin-bottom: 40px; font-weight: bold; font-size: 9pt;">DITERIMA OLEH:</p>
+            <div style="border-top: 1px solid #000; padding-top: 4px; font-size: 8pt;">________________</div>
+          </div>
+          <div style="text-align: center; width: 120px;">
+            <p style="margin-bottom: 40px; font-weight: bold; font-size: 9pt;">PENGIRIM:</p>
+            <div style="border-top: 1px solid #000; padding-top: 4px; font-size: 8pt;">________________</div>
+          </div>
+        </div>
+        <div class="footer">
+          Tanggal Cetak: ${systemDate}
+        </div>
+      </body>
+      </html>
+    `);
+    printWindow.document.close();
+    printWindow.focus();
+    setTimeout(() => printWindow.print(), 250);
+  };
+
   const handleAddItem = () => {
     setFormData({
       ...formData,
