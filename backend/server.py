@@ -489,8 +489,8 @@ async def get_dashboard(current_user: User = Depends(get_current_user)):
 
 @api_router.post("/purchase-orders", response_model=PurchaseOrder)
 async def create_purchase_order(po_data: POCreate, current_user: User = Depends(get_current_user)):
-    if current_user.role != "purchasing":
-        raise HTTPException(status_code=403, detail="Only purchasing users can create POs")
+    if current_user.role not in ["purchasing", "admin"]:
+        raise HTTPException(status_code=403, detail="Only purchasing/admin users can create POs")
     
     supplier = await db.suppliers.find_one({"id": po_data.supplier_id}, {"_id": 0})
     if not supplier:
@@ -500,7 +500,12 @@ async def create_purchase_order(po_data: POCreate, current_user: User = Depends(
     if not company:
         raise HTTPException(status_code=404, detail="Company not found")
     
-    count = await db.purchase_orders.count_documents({})
+    # Generate PO number with company abbreviation
+    company_abbr = generate_company_abbreviation(company['nama_perusahaan'])
+    
+    # Count POs for this specific company
+    company_po_count = await db.purchase_orders.count_documents({"company_id": po_data.company_id})
+    po_number = f"PO-{company_abbr}-{company_po_count + 1:05d}"
     
     subtotal = sum(item.get('quantity', 0) * item.get('unit_price', 0) for item in po_data.items)
     ppn_amount = 0
@@ -509,7 +514,7 @@ async def create_purchase_order(po_data: POCreate, current_user: User = Depends(
     total_amount = subtotal + ppn_amount
     
     po = PurchaseOrder(
-        po_number=f"PO-{count + 1:05d}",
+        po_number=po_number,
         supplier_id=po_data.supplier_id,
         supplier_name=supplier['nama_supplier'],
         supplier_data=supplier,
