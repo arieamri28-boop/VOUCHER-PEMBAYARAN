@@ -760,10 +760,10 @@ export default function PurchaseOrders() {
         <Label htmlFor={isEdit ? "edit_notes" : "notes"}>Catatan (Optional)</Label>
         <textarea
           id={isEdit ? "edit_notes" : "notes"}
-          className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+          className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm uppercase"
           value={formData.notes}
-          onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-          placeholder="Tambahkan catatan jika diperlukan..."
+          onChange={(e) => setFormData({ ...formData, notes: e.target.value.toUpperCase() })}
+          placeholder="TAMBAHKAN CATATAN JIKA DIPERLUKAN..."
         />
       </div>
 
