@@ -182,6 +182,14 @@ class POUpdate(BaseModel):
     has_ppn: Optional[bool] = None
     ppn_percentage: Optional[float] = None
     notes: Optional[str] = None
+    alasan_tidak_sesuai: Optional[str] = None
+
+class POConfirmation(BaseModel):
+    status: Literal["diterima", "diterima_adj", "reject"]
+    tanggal_terima: str  # Date when goods received
+    alasan_tidak_sesuai: Optional[str] = None
+    items: Optional[List[dict]] = None  # Updated items if not matching
+
 
 class Invoice(BaseModel):
     model_config = ConfigDict(extra="ignore")
