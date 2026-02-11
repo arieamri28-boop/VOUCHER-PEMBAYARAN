@@ -97,7 +97,7 @@ export default function PurchaseOrders() {
   const handleAddItem = () => {
     setFormData({
       ...formData,
-      items: [...formData.items, { name: '', quantity: 1, unit_price: 0, unit_price_display: '', delivery_date: '' }]
+      items: [...formData.items, { name: '', quantity: 1, quantity_display: '1', unit_price: 0, unit_price_display: '', delivery_date: '' }]
     });
   };
 
