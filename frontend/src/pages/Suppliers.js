@@ -424,21 +424,14 @@ export default function Suppliers() {
                     required
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="edit_bank">Nama Bank *</Label>
-                  <select
-                    id="edit_bank"
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                    value={formData.nama_bank}
-                    onChange={(e) => setFormData({ ...formData, nama_bank: e.target.value })}
-                    required
-                  >
-                    <option value="">-- Pilih Bank --</option>
-                    {banks.map(bank => (
-                      <option key={bank.kode_transfer || bank.kode} value={bank.nama_bank}>{bank.nama_bank}</option>
-                    ))}
-                  </select>
-                </div>
+                <SearchableBankSelect
+                  banks={banks}
+                  value={formData.nama_bank}
+                  onChange={(bankName) => setFormData({ ...formData, nama_bank: bankName })}
+                  label="Nama Bank"
+                  required={true}
+                  id="edit_bank"
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-4">
