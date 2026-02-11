@@ -196,10 +196,16 @@ class POUpdate(BaseModel):
     alasan_tidak_sesuai: Optional[str] = None
 
 class POConfirmation(BaseModel):
-    status: Literal["diterima", "diterima_adj", "reject"]
+    status: Literal["diterima", "diterima_adj", "diterima_partial", "reject"]
     tanggal_terima: str  # Date when goods received
     alasan_tidak_sesuai: Optional[str] = None
     items: Optional[List[dict]] = None  # Updated items if not matching
+    received_items: Optional[List[dict]] = None  # For partial: items with received flag
+
+class POPartialSubmit(BaseModel):
+    """Submit partial delivery items to create invoice"""
+    tanggal_terima: str
+    items_to_submit: List[dict]  # Items with their received quantities to convert to invoice
 
 
 class Invoice(BaseModel):
