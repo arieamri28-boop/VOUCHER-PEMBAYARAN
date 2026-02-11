@@ -9,9 +9,16 @@ export default function SearchableBankSelect({ banks, value, onChange, label, re
   const [selectedBank, setSelectedBank] = useState(value || '');
   const dropdownRef = useRef(null);
 
-  const filteredBanks = banks.filter(bank =>
-    bank.nama_bank.toLowerCase().includes(search.toLowerCase())
-  );
+  const filteredBanks = banks.filter(bank => {
+    const searchLower = search.toLowerCase();
+    const bankNameLower = bank.nama_bank.toLowerCase();
+    
+    // Split search into words
+    const searchWords = searchLower.split(' ').filter(w => w.length > 0);
+    
+    // Bank must contain ALL search words (more specific)
+    return searchWords.every(word => bankNameLower.includes(word));
+  });
 
   useEffect(() => {
     const handleClickOutside = (event) => {
