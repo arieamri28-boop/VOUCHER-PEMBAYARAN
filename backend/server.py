@@ -5,6 +5,7 @@ from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
+import re
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict, EmailStr
 from typing import List, Optional, Literal
@@ -31,6 +32,18 @@ security = HTTPBearer()
 SECRET_KEY = os.getenv("JWT_SECRET_KEY", "your-secret-key-change-in-production")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24
+
+# Helper function to generate company abbreviation
+def generate_company_abbreviation(company_name: str) -> str:
+    """Generate abbreviation from company name (first letter of each word)"""
+    if not company_name:
+        return "XX"
+    # Remove common prefixes like PT, CV, etc.
+    name = re.sub(r'^(PT\.?|CV\.?|UD\.?|TB\.?)\s*', '', company_name.upper())
+    # Get first letter of each word
+    words = name.split()
+    abbr = ''.join(word[0] for word in words if word)
+    return abbr[:4] if abbr else "XX"  # Max 4 characters
 
 UserRole = Literal["purchasing", "gudang", "account_payable", "internal", "approval", "admin"]
 DocumentStatus = Literal["draft", "submitted", "approved", "rejected", "paid", "cancelled"]
