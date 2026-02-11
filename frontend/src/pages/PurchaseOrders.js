@@ -279,27 +279,31 @@ export default function PurchaseOrders() {
       <head>
         <title>${po.po_number}</title>
         <style>
-          body { font-family: Arial, sans-serif; padding: 20px; text-transform: uppercase; }
-          .header { text-align: center; margin-bottom: 30px; border-bottom: 3px solid #1e40af; padding-bottom: 20px; }
-          .header h1 { margin: 0; color: #1e40af; font-size: 28px; }
-          .header h2 { margin: 10px 0 0 0; color: #334155; font-size: 22px; font-weight: bold; }
-          .po-info { display: flex; justify-content: space-between; margin-bottom: 20px; }
+          @import url('https://fonts.googleapis.com/css2?family=Calibri:wght@400;700&display=swap');
+          body { font-family: Calibri, 'Segoe UI', Tahoma, sans-serif; padding: 20px; text-transform: uppercase; font-size: 10pt; }
+          .header { text-align: center; margin-bottom: 20px; border-bottom: 2px solid #1e40af; padding-bottom: 15px; }
+          .header h1 { margin: 0; color: #1e40af; font-size: 16pt; font-weight: bold; }
+          .header h2 { margin: 8px 0 0 0; color: #334155; font-size: 14pt; font-weight: bold; }
+          .po-info { display: flex; justify-content: space-between; margin-bottom: 15px; }
           .po-info div { width: 48%; }
-          .po-info p { margin: 5px 0; }
-          .section { margin-bottom: 20px; }
-          .section-title { font-weight: bold; background: #f1f5f9; padding: 8px; margin-bottom: 10px; }
-          table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
-          th, td { border: 1px solid #e2e8f0; padding: 10px; text-align: left; }
-          th { background: #f1f5f9; }
+          .po-info p { margin: 4px 0; font-size: 10pt; }
+          .po-info strong { font-size: 11pt; }
+          .section { margin-bottom: 15px; }
+          .section-title { font-weight: bold; background: #f1f5f9; padding: 6px 8px; margin-bottom: 8px; font-size: 11pt; }
+          .section p { font-size: 10pt; margin: 3px 0; }
+          table { width: 100%; border-collapse: collapse; margin-bottom: 15px; }
+          th { border: 1px solid #e2e8f0; padding: 6px 8px; text-align: left; background: #f1f5f9; font-size: 11pt; font-weight: bold; }
+          td { border: 1px solid #e2e8f0; padding: 6px 8px; text-align: left; font-size: 10pt; }
           .text-right { text-align: right; }
           .text-center { text-align: center; }
-          .total-section { background: #eff6ff; padding: 15px; border-radius: 8px; }
-          .total-row { display: flex; justify-content: space-between; margin-bottom: 5px; }
-          .total-final { font-size: 18px; font-weight: bold; color: #1e40af; border-top: 2px solid #1e40af; padding-top: 10px; }
-          .footer { margin-top: 60px; display: flex; justify-content: space-around; }
-          .signature { width: 180px; text-align: center; }
-          .signature p { margin-bottom: 70px; font-weight: bold; }
-          .signature-line { border-top: 1px solid #000; padding-top: 5px; font-size: 12px; }
+          .total-section { background: #eff6ff; padding: 12px; border-radius: 6px; }
+          .total-row { display: flex; justify-content: space-between; margin-bottom: 4px; font-size: 10pt; }
+          .total-row strong { font-size: 11pt; }
+          .total-final { font-size: 12pt; font-weight: bold; color: #1e40af; border-top: 2px solid #1e40af; padding-top: 8px; margin-top: 8px; }
+          .footer { margin-top: 40px; display: flex; justify-content: space-around; }
+          .signature { width: 160px; text-align: center; }
+          .signature p { margin-bottom: 50px; font-weight: bold; font-size: 11pt; }
+          .signature-line { border-top: 1px solid #000; padding-top: 4px; font-size: 10pt; }
           .lowercase { text-transform: lowercase; }
           .normal-case { text-transform: none; }
           @media print { body { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
@@ -335,23 +339,25 @@ export default function PurchaseOrders() {
           <table>
             <thead>
               <tr>
-                <th>NO</th>
+                <th class="text-center" style="width: 40px;">NO</th>
                 <th>NAMA ITEM</th>
-                <th class="text-center">QTY</th>
-                <th class="text-right">HARGA SATUAN</th>
-                <th class="text-right">JUMLAH</th>
-                ${po.jenis_pengiriman === 'partial' ? '<th>TGL KIRIM</th>' : ''}
+                <th class="text-center" style="width: 70px;">SATUAN</th>
+                <th class="text-center" style="width: 80px;">QTY</th>
+                <th class="text-right" style="width: 120px;">HARGA SATUAN</th>
+                <th class="text-right" style="width: 120px;">JUMLAH</th>
+                ${po.jenis_pengiriman === 'partial' ? '<th style="width: 100px;">TGL KIRIM</th>' : ''}
               </tr>
             </thead>
             <tbody>
               ${(po.items || []).map((item, i) => `
                 <tr>
-                  <td>${i + 1}</td>
+                  <td class="text-center">${i + 1}</td>
                   <td>${(item.name || '').toUpperCase()}</td>
+                  <td class="text-center">${(item.satuan || 'PCS').toUpperCase()}</td>
                   <td class="text-center normal-case">${(item.quantity || 0).toLocaleString('id-ID')}</td>
                   <td class="text-right normal-case">Rp ${(item.unit_price || 0).toLocaleString('id-ID')}</td>
                   <td class="text-right normal-case">Rp ${((item.quantity || 0) * (item.unit_price || 0)).toLocaleString('id-ID')}</td>
-                  ${po.jenis_pengiriman === 'partial' ? `<td>${item.delivery_date ? new Date(item.delivery_date).toLocaleDateString('id-ID') : '-'}</td>` : ''}
+                  ${po.jenis_pengiriman === 'partial' ? `<td class="text-center">${item.delivery_date ? new Date(item.delivery_date).toLocaleDateString('id-ID') : '-'}</td>` : ''}
                 </tr>
               `).join('')}
             </tbody>
@@ -360,12 +366,12 @@ export default function PurchaseOrders() {
         
         <div class="total-section">
           <div class="total-row">
-            <span>SUBTOTAL</span>
+            <strong>SUBTOTAL</strong>
             <span class="normal-case">Rp ${(po.subtotal || po.total_amount).toLocaleString('id-ID')}</span>
           </div>
           ${po.has_ppn ? `
             <div class="total-row">
-              <span>PPN (${po.ppn_percentage}%)</span>
+              <strong>PPN (${po.ppn_percentage}%)</strong>
               <span class="normal-case">Rp ${(po.ppn_amount || 0).toLocaleString('id-ID')}</span>
             </div>
           ` : ''}
