@@ -41,7 +41,7 @@ export default function Companys() {
 
   const fetchCompanys = async () => {
     try {
-      const response = await axios.get(`${API_URL}/companys`);
+      const response = await axios.get(`${API_URL}/companies`);
       setCompanys(response.data);
     } catch (error) {
       console.error('Failed to fetch companys:', error);
