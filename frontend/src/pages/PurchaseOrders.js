@@ -111,11 +111,10 @@ export default function PurchaseOrders() {
     if (field === 'name' || field === 'delivery_date') {
       newItems[index][field] = value;
     } else if (field === 'quantity') {
-      // Remove leading zeros and negative values for quantity
-      let cleanValue = value.toString().replace(/^0+/, '') || '0';
-      cleanValue = cleanValue.replace(/[^0-9]/g, '');
-      const num = parseInt(cleanValue, 10) || 1;
-      newItems[index][field] = Math.max(1, num);
+      // Handle quantity with thousand separator, no leading zeros or negative
+      const numValue = parseFormattedNumber(value);
+      newItems[index].quantity = Math.max(1, numValue);
+      newItems[index].quantity_display = formatNumber(Math.max(1, numValue));
     } else if (field === 'unit_price') {
       // Handle unit price with thousand separator
       const numValue = parseFormattedNumber(value);
