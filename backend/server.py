@@ -98,6 +98,12 @@ class PurchaseOrder(BaseModel):
     created_by: str
     created_by_name: str
     notes: Optional[str] = None
+    # Gudang confirmation fields
+    tanggal_terima: Optional[str] = None
+    alasan_tidak_sesuai: Optional[str] = None
+    confirmed_by: Optional[str] = None
+    confirmed_by_name: Optional[str] = None
+    confirmed_at: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
