@@ -75,6 +75,8 @@ Aplikasi multi-user billing dan payment dengan fitur Purchase Order (PO) creatio
 - Fixed field name mismatch (nama_company -> nama_perusahaan)
 - Fixed form input focus-jumping issues
 - Fixed backward compatibility for legacy data without new fields
+- **Fixed error handling** - validation errors from API now display properly (not as React objects)
+- **Added UPPERCASE transformation** for all text inputs (except email which is lowercase)
 
 ## Architecture
 
