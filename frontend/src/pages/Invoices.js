@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import Layout from '../components/Layout';
 import StatusBadge from '../components/StatusBadge';
@@ -8,58 +8,100 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
+import { Checkbox } from '../components/ui/checkbox';
+import { Calendar } from '../components/ui/calendar';
+import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';
 import axios from 'axios';
-import { Plus, Eye, Send, Trash2 } from 'lucide-react';
+import { Plus, Eye, Send, Trash2, Calendar as CalendarIcon, RefreshCw, Pencil, Printer } from 'lucide-react';
 import { toast } from 'sonner';
+import { format } from 'date-fns';
+import { id } from 'date-fns/locale';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL + '/api';
+
+// Helper function to format number with thousand separator
+const formatNumber = (value) => {
+  if (!value && value !== 0) return '';
+  return value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+};
+
+// Helper function to parse formatted number back to integer
+const parseFormattedNumber = (value) => {
+  if (!value) return 0;
+  const cleaned = value.toString().replace(/\./g, '');
+  const num = parseInt(cleaned, 10);
+  return isNaN(num) ? 0 : Math.max(0, num);
+};
 
 export default function Invoices() {
   const { user } = useAuth();
   const [invoices, setInvoices] = useState([]);
-  const [pos, setPos] = useState([]);
+  const [suppliers, setSuppliers] = useState([]);
+  const [companies, setCompanies] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
+  const [showEdit, setShowEdit] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState(null);
   const [showDetail, setShowDetail] = useState(false);
-  const [formData, setFormData] = useState({
-    po_id: '',
-    supplier_name: '',
-    items: [{ name: '', quantity: 1, unit_price: 0 }],
+  
+  const today = new Date().toISOString().split('T')[0];
+  
+  const initialFormState = {
+    supplier_id: '',
+    company_id: '',
+    email_supplier: '',
+    nomor_wa_supplier: '',
+    alamat_pengiriman: [''],
+    termin_pembayaran: 7,
+    jenis_pengiriman: 'full',
+    items: [{ name: '', satuan: 'pcs', quantity: 1, quantity_display: '1', unit_price: 0, unit_price_display: '', delivery_date: '' }],
+    has_ppn: false,
+    ppn_percentage: 11,
     notes: ''
-  });
+  };
+  
+  const [formData, setFormData] = useState(initialFormState);
 
   useEffect(() => {
     fetchInvoices();
-    if (user?.role === 'gudang') {
-      fetchPOs();
-    }
+    fetchSuppliers();
+    fetchCompanies();
   }, []);
 
   const fetchInvoices = async () => {
     try {
-      const response = await axios.get(`${API_URL}/invoices`);
+      const response = await axios.get(`${API_URL}/invoices-full`);
       setInvoices(response.data);
     } catch (error) {
-      toast.error('Gagal memuat invoices');
+      console.error('Failed to fetch invoices:', error);
     } finally {
       setLoading(false);
     }
   };
 
-  const fetchPOs = async () => {
+  const fetchSuppliers = async () => {
     try {
-      const response = await axios.get(`${API_URL}/purchase-orders`);
-      setPos(response.data.filter(po => po.status === 'approved'));
+      const response = await axios.get(`${API_URL}/suppliers`);
+      setSuppliers(response.data);
     } catch (error) {
-      console.error('Failed to fetch POs');
+      console.error('Failed to fetch suppliers:', error);
+    }
+  };
+
+  const fetchCompanies = async () => {
+    try {
+      const response = await axios.get(`${API_URL}/companies`);
+      setCompanies(response.data);
+    } catch (error) {
+      console.error('Failed to fetch companies:', error);
     }
   };
 
   const handleAddItem = () => {
     setFormData({
       ...formData,
-      items: [...formData.items, { name: '', quantity: 1, unit_price: 0 }]
+      items: [...formData.items, { name: '', satuan: 'pcs', quantity: 1, quantity_display: '1', unit_price: 0, unit_price_display: '', delivery_date: '' }]
     });
   };
 
@@ -70,48 +112,158 @@ export default function Invoices() {
 
   const handleItemChange = (index, field, value) => {
     const newItems = [...formData.items];
-    newItems[index][field] = field === 'name' ? value : parseFloat(value) || 0;
+    if (field === 'name') {
+      newItems[index][field] = value.toUpperCase();
+    } else if (field === 'delivery_date' || field === 'satuan') {
+      newItems[index][field] = value;
+    } else if (field === 'quantity') {
+      const numValue = parseFormattedNumber(value);
+      newItems[index].quantity = Math.max(1, numValue);
+      newItems[index].quantity_display = formatNumber(Math.max(1, numValue));
+    } else if (field === 'unit_price') {
+      const numValue = parseFormattedNumber(value);
+      newItems[index].unit_price = numValue;
+      newItems[index].unit_price_display = formatNumber(numValue);
+    }
     setFormData({ ...formData, items: newItems });
   };
 
-  const handlePOSelect = (e) => {
-    const poId = e.target.value;
-    if (poId) {
-      const selectedPO = pos.find(po => po.id === poId);
-      if (selectedPO) {
-        setFormData({
-          ...formData,
-          po_id: poId,
-          supplier_name: selectedPO.supplier_name,
-          items: selectedPO.items
-        });
-      }
-    } else {
-      setFormData({
-        ...formData,
-        po_id: '',
-        supplier_name: '',
-        items: [{ name: '', quantity: 1, unit_price: 0 }]
-      });
-    }
+  const handleAddAddress = () => {
+    setFormData({
+      ...formData,
+      alamat_pengiriman: [...formData.alamat_pengiriman, '']
+    });
+  };
+
+  const handleRemoveAddress = (index) => {
+    const newAddresses = formData.alamat_pengiriman.filter((_, i) => i !== index);
+    setFormData({ ...formData, alamat_pengiriman: newAddresses });
+  };
+
+  const handleAddressChange = (index, value) => {
+    const newAddresses = [...formData.alamat_pengiriman];
+    newAddresses[index] = value.toUpperCase();
+    setFormData({ ...formData, alamat_pengiriman: newAddresses });
+  };
+
+  const handleSupplierChange = (supplierId) => {
+    const supplier = suppliers.find(s => s.id === supplierId);
+    setFormData({ 
+      ...formData, 
+      supplier_id: supplierId,
+      email_supplier: supplier?.email?.toLowerCase() || '',
+      nomor_wa_supplier: supplier?.nomor_wa || ''
+    });
+  };
+
+  const resetForm = () => {
+    setFormData(initialFormState);
   };
 
   const handleCreate = async (e) => {
     e.preventDefault();
+    
+    if (!formData.supplier_id) {
+      toast.error('Pilih supplier terlebih dahulu');
+      return;
+    }
+    if (!formData.company_id) {
+      toast.error('Pilih perusahaan tujuan terlebih dahulu');
+      return;
+    }
+    
+    const validAddresses = formData.alamat_pengiriman.filter(addr => addr.trim() !== '');
+    if (validAddresses.length === 0) {
+      toast.error('Masukkan minimal satu alamat pengiriman');
+      return;
+    }
+
     try {
-      await axios.post(`${API_URL}/invoices`, formData);
+      const submitData = {
+        ...formData,
+        alamat_pengiriman: validAddresses,
+        items: formData.items.map(item => ({
+          name: item.name,
+          satuan: item.satuan,
+          quantity: item.quantity,
+          unit_price: item.unit_price,
+          delivery_date: item.delivery_date
+        }))
+      };
+      delete submitData.unit_price_display;
+      await axios.post(`${API_URL}/invoices-full`, submitData);
       toast.success('Invoice berhasil dibuat!');
       setShowCreate(false);
-      setFormData({ po_id: '', supplier_name: '', items: [{ name: '', quantity: 1, unit_price: 0 }], notes: '' });
+      resetForm();
       fetchInvoices();
     } catch (error) {
       toast.error(error.response?.data?.detail || 'Gagal membuat invoice');
     }
   };
 
+  const handleEdit = async (e) => {
+    e.preventDefault();
+    
+    if (!selectedInvoice) return;
+    
+    const validAddresses = formData.alamat_pengiriman.filter(addr => addr.trim() !== '');
+    if (validAddresses.length === 0) {
+      toast.error('Masukkan minimal satu alamat pengiriman');
+      return;
+    }
+
+    try {
+      const submitData = {
+        ...formData,
+        alamat_pengiriman: validAddresses,
+        items: formData.items.map(item => ({
+          name: item.name,
+          satuan: item.satuan,
+          quantity: item.quantity,
+          unit_price: item.unit_price,
+          delivery_date: item.delivery_date
+        }))
+      };
+      delete submitData.unit_price_display;
+      await axios.put(`${API_URL}/invoices-full/${selectedInvoice.id}`, submitData);
+      toast.success('Invoice berhasil diupdate!');
+      setShowEdit(false);
+      resetForm();
+      fetchInvoices();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Gagal update invoice');
+    }
+  };
+
+  const openEdit = (invoice) => {
+    setSelectedInvoice(invoice);
+    setFormData({
+      supplier_id: invoice.supplier_id || '',
+      company_id: invoice.company_id || '',
+      email_supplier: invoice.email_supplier || invoice.supplier_data?.email || '',
+      nomor_wa_supplier: invoice.nomor_wa_supplier || invoice.supplier_data?.nomor_wa || '',
+      alamat_pengiriman: invoice.alamat_pengiriman || [''],
+      termin_pembayaran: invoice.termin_pembayaran || 7,
+      jenis_pengiriman: invoice.jenis_pengiriman || 'full',
+      items: (invoice.items || []).map(item => ({
+        name: item.name || '',
+        satuan: item.satuan || 'pcs',
+        quantity: item.quantity || 1,
+        quantity_display: formatNumber(item.quantity || 1),
+        unit_price: item.unit_price || 0,
+        unit_price_display: formatNumber(item.unit_price || 0),
+        delivery_date: item.delivery_date || ''
+      })),
+      has_ppn: invoice.has_ppn || false,
+      ppn_percentage: invoice.ppn_percentage || 11,
+      notes: invoice.notes || ''
+    });
+    setShowEdit(true);
+  };
+
   const handleSubmit = async (invoiceId) => {
     try {
-      await axios.patch(`${API_URL}/invoices/${invoiceId}/submit`);
+      await axios.patch(`${API_URL}/invoices-full/${invoiceId}/submit`);
       toast.success('Invoice berhasil disubmit!');
       fetchInvoices();
     } catch (error) {
@@ -119,13 +271,486 @@ export default function Invoices() {
     }
   };
 
-  const totalAmount = formData.items.reduce((sum, item) => sum + (item.quantity * item.unit_price), 0);
+  const handlePrint = (invoice) => {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('Popup diblokir. Mohon izinkan popup untuk print PDF.');
+      return;
+    }
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>${invoice.invoice_number}</title>
+        <style>
+          @import url('https://fonts.googleapis.com/css2?family=Calibri:wght@400;700&display=swap');
+          body { font-family: Calibri, 'Segoe UI', Tahoma, sans-serif; padding: 20px; text-transform: uppercase; font-size: 10pt; }
+          .header { text-align: center; margin-bottom: 20px; border-bottom: 2px solid #ea580c; padding-bottom: 15px; }
+          .header h1 { margin: 0; color: #ea580c; font-size: 16pt; font-weight: bold; }
+          .header h2 { margin: 8px 0 0 0; color: #334155; font-size: 14pt; font-weight: bold; }
+          .inv-info { display: flex; justify-content: space-between; margin-bottom: 15px; }
+          .inv-info div { width: 48%; }
+          .inv-info p { margin: 4px 0; font-size: 10pt; }
+          .inv-info strong { font-size: 11pt; }
+          .section { margin-bottom: 15px; }
+          .section-title { font-weight: bold; background: #fff7ed; padding: 6px 8px; margin-bottom: 8px; font-size: 11pt; color: #ea580c; }
+          .section p { font-size: 10pt; margin: 3px 0; }
+          table { width: 100%; border-collapse: collapse; margin-bottom: 15px; }
+          th { border: 1px solid #fed7aa; padding: 6px 8px; text-align: left; background: #fff7ed; font-size: 11pt; font-weight: bold; }
+          td { border: 1px solid #fed7aa; padding: 6px 8px; text-align: left; font-size: 10pt; }
+          .text-right { text-align: right; }
+          .text-center { text-align: center; }
+          .total-section { background: #fff7ed; padding: 12px; border-radius: 6px; border: 1px solid #fed7aa; }
+          .total-row { display: flex; justify-content: space-between; margin-bottom: 4px; font-size: 10pt; }
+          .total-row strong { font-size: 11pt; }
+          .total-final { font-size: 12pt; font-weight: bold; color: #ea580c; border-top: 2px solid #ea580c; padding-top: 8px; margin-top: 8px; }
+          .footer { margin-top: 40px; display: flex; justify-content: space-around; }
+          .signature { width: 160px; text-align: center; }
+          .signature p { margin-bottom: 50px; font-weight: bold; font-size: 11pt; }
+          .signature-line { border-top: 1px solid #000; padding-top: 4px; font-size: 10pt; }
+          .lowercase { text-transform: lowercase; }
+          .normal-case { text-transform: none; }
+          @media print { body { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <h1>INVOICE</h1>
+          <h2>${(invoice.company_name || '-').toUpperCase()}</h2>
+        </div>
+        
+        <div class="inv-info">
+          <div>
+            <p><strong>NO. INVOICE:</strong> ${invoice.invoice_number}</p>
+            <p><strong>TANGGAL:</strong> ${new Date(invoice.invoice_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase()}</p>
+            <p><strong>TERMIN:</strong> ${invoice.termin_pembayaran || '-'} HARI</p>
+            <p><strong>JENIS PENGIRIMAN:</strong> ${invoice.jenis_pengiriman === 'full' ? 'FULL (SEKALIGUS)' : 'PARTIAL (BERTAHAP)'}</p>
+          </div>
+          <div>
+            <p><strong>SUPPLIER:</strong> ${(invoice.supplier_name || '').toUpperCase()}</p>
+            <p><strong>EMAIL:</strong> <span class="lowercase">${invoice.email_supplier || invoice.supplier_data?.email || '-'}</span></p>
+            <p><strong>NO. WA:</strong> ${invoice.nomor_wa_supplier || invoice.supplier_data?.nomor_wa || '-'}</p>
+          </div>
+        </div>
+        
+        <div class="section">
+          <div class="section-title">ALAMAT PENGIRIMAN</div>
+          ${(invoice.alamat_pengiriman || []).map((addr, i) => `<p>${i + 1}. ${addr.toUpperCase()}</p>`).join('')}
+        </div>
+        
+        <div class="section">
+          <div class="section-title">DAFTAR ITEMS</div>
+          <table>
+            <thead>
+              <tr>
+                <th class="text-center" style="width: 40px;">NO</th>
+                <th>NAMA ITEM</th>
+                <th class="text-center" style="width: 70px;">SATUAN</th>
+                <th class="text-center" style="width: 80px;">QTY</th>
+                <th class="text-right" style="width: 120px;">HARGA SATUAN</th>
+                <th class="text-right" style="width: 120px;">JUMLAH</th>
+                ${invoice.jenis_pengiriman === 'partial' ? '<th style="width: 100px;">TGL KIRIM</th>' : ''}
+              </tr>
+            </thead>
+            <tbody>
+              ${(invoice.items || []).map((item, i) => `
+                <tr>
+                  <td class="text-center">${i + 1}</td>
+                  <td>${(item.name || '').toUpperCase()}</td>
+                  <td class="text-center">${(item.satuan || 'PCS').toUpperCase()}</td>
+                  <td class="text-center normal-case">${(item.quantity || 0).toLocaleString('id-ID')}</td>
+                  <td class="text-right normal-case">Rp ${(item.unit_price || 0).toLocaleString('id-ID')}</td>
+                  <td class="text-right normal-case">Rp ${((item.quantity || 0) * (item.unit_price || 0)).toLocaleString('id-ID')}</td>
+                  ${invoice.jenis_pengiriman === 'partial' ? `<td class="text-center">${item.delivery_date ? new Date(item.delivery_date).toLocaleDateString('id-ID') : '-'}</td>` : ''}
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+        
+        <div class="total-section">
+          <div class="total-row">
+            <strong>SUBTOTAL</strong>
+            <span class="normal-case">Rp ${(invoice.subtotal || invoice.total_amount).toLocaleString('id-ID')}</span>
+          </div>
+          ${invoice.has_ppn ? `
+            <div class="total-row">
+              <strong>PPN (${invoice.ppn_percentage}%)</strong>
+              <span class="normal-case">Rp ${(invoice.ppn_amount || 0).toLocaleString('id-ID')}</span>
+            </div>
+          ` : ''}
+          <div class="total-row total-final">
+            <span>TOTAL INVOICE</span>
+            <span class="normal-case">Rp ${(invoice.total_amount || 0).toLocaleString('id-ID')}</span>
+          </div>
+        </div>
+        
+        ${invoice.notes ? `
+          <div class="section">
+            <div class="section-title">CATATAN</div>
+            <p>${invoice.notes.toUpperCase()}</p>
+          </div>
+        ` : ''}
+        
+        <div class="footer">
+          <div class="signature">
+            <p>DIBUAT OLEH:</p>
+            <div class="signature-line">${(invoice.created_by_name || '').toUpperCase()}</div>
+          </div>
+          <div class="signature">
+            <p>DIKETAHUI OLEH:</p>
+            <div class="signature-line">________________</div>
+          </div>
+          <div class="signature">
+            <p>DISETUJUI OLEH:</p>
+            <div class="signature-line">________________</div>
+          </div>
+        </div>
+      </body>
+      </html>
+    `);
+    printWindow.document.close();
+    printWindow.focus();
+    setTimeout(() => {
+      printWindow.print();
+    }, 250);
+  };
+
+  // Calculations
+  const subtotal = formData.items.reduce((sum, item) => sum + (item.quantity * item.unit_price), 0);
+  const ppnAmount = formData.has_ppn ? subtotal * (formData.ppn_percentage / 100) : 0;
+  const totalAmount = subtotal + ppnAmount;
+
+  // Form component (reusable for create and edit)
+  const renderForm = (isEdit = false) => (
+    <form onSubmit={isEdit ? handleEdit : handleCreate} className="space-y-4">
+      {/* Invoice Date - Auto-filled */}
+      <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Label>Tanggal Invoice</Label>
+          <div className="flex items-center gap-2 px-3 py-2 border rounded-md bg-slate-50">
+            <CalendarIcon className="h-4 w-4 text-slate-500" />
+            <span className="text-sm">{new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+          </div>
+          <p className="text-xs text-slate-500">Otomatis terisi tanggal hari ini</p>
+        </div>
+        <div className="space-y-2">
+          <Label>Nomor Invoice</Label>
+          <div className="flex items-center gap-2 px-3 py-2 border rounded-md bg-slate-50">
+            <span className="text-sm font-mono">{isEdit && selectedInvoice ? selectedInvoice.invoice_number : 'Auto-generated'}</span>
+          </div>
+          <p className="text-xs text-slate-500">{isEdit ? 'Nomor Invoice tidak dapat diubah' : 'Nomor Invoice akan di-generate otomatis'}</p>
+        </div>
+      </div>
+
+      {/* Supplier Selection */}
+      <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Label>Supplier *</Label>
+          <Select 
+            value={formData.supplier_id} 
+            onValueChange={handleSupplierChange}
+          >
+            <SelectTrigger data-testid="supplier-select">
+              <SelectValue placeholder="Pilih Supplier" />
+            </SelectTrigger>
+            <SelectContent>
+              {suppliers.map((supplier) => (
+                <SelectItem key={supplier.id} value={supplier.id}>
+                  {supplier.nama_supplier}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-2">
+          <Label>Email Supplier</Label>
+          <Input
+            type="email"
+            value={formData.email_supplier}
+            onChange={(e) => setFormData({ ...formData, email_supplier: e.target.value.toLowerCase() })}
+            placeholder="email@supplier.com"
+            style={{ textTransform: 'lowercase' }}
+          />
+        </div>
+      </div>
+
+      {/* WhatsApp Number */}
+      <div className="space-y-2">
+        <Label>Nomor WhatsApp Supplier</Label>
+        <Input
+          type="tel"
+          value={formData.nomor_wa_supplier}
+          onChange={(e) => setFormData({ ...formData, nomor_wa_supplier: e.target.value.replace(/[^0-9]/g, '') })}
+          placeholder="6281234567890"
+        />
+      </div>
+
+      {/* Company Selection */}
+      <div className="space-y-2">
+        <Label>Ditujukan untuk (Perusahaan) *</Label>
+        <Select 
+          value={formData.company_id} 
+          onValueChange={(value) => setFormData({ ...formData, company_id: value })}
+        >
+          <SelectTrigger data-testid="company-select">
+            <SelectValue placeholder="Pilih Perusahaan Tujuan" />
+          </SelectTrigger>
+          <SelectContent>
+            {companies.map((company) => (
+              <SelectItem key={company.id} value={company.id}>
+                {company.nama_perusahaan}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {/* Alamat Pengiriman */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <Label>Alamat Pengiriman *</Label>
+          <Button type="button" size="sm" variant="outline" onClick={handleAddAddress}>
+            <Plus className="h-4 w-4 mr-1" /> Tambah Alamat
+          </Button>
+        </div>
+        {formData.alamat_pengiriman.map((address, index) => (
+          <div key={index} className="flex gap-2">
+            <textarea
+              className="flex min-h-[60px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm uppercase"
+              value={address}
+              onChange={(e) => handleAddressChange(index, e.target.value)}
+              placeholder={`ALAMAT PENGIRIMAN ${index + 1}`}
+              required={index === 0}
+            />
+            {formData.alamat_pengiriman.length > 1 && (
+              <Button type="button" variant="destructive" size="sm" onClick={() => handleRemoveAddress(index)}>
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {/* Termin & Jenis Pengiriman */}
+      <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Label>Termin Pembayaran *</Label>
+          <Select 
+            value={formData.termin_pembayaran.toString()} 
+            onValueChange={(value) => setFormData({ ...formData, termin_pembayaran: parseInt(value) })}
+          >
+            <SelectTrigger data-testid="termin-select">
+              <SelectValue placeholder="Pilih Termin" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="7">7 Hari</SelectItem>
+              <SelectItem value="14">14 Hari</SelectItem>
+              <SelectItem value="20">20 Hari</SelectItem>
+              <SelectItem value="30">30 Hari</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-2">
+          <Label>Jenis Pengiriman *</Label>
+          <Select 
+            value={formData.jenis_pengiriman} 
+            onValueChange={(value) => setFormData({ ...formData, jenis_pengiriman: value })}
+          >
+            <SelectTrigger data-testid="delivery-type-select">
+              <SelectValue placeholder="Pilih Jenis Pengiriman" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="full">Full (Sekaligus)</SelectItem>
+              <SelectItem value="partial">Partial (Bertahap)</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      {/* Items */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <Label>Items *</Label>
+          <Button type="button" size="sm" onClick={handleAddItem} data-testid="add-item-button">
+            <Plus className="h-4 w-4 mr-1" /> Tambah Item
+          </Button>
+        </div>
+        <div className="border rounded-lg p-3 space-y-3">
+          {formData.items.map((item, index) => (
+            <div key={index} className="space-y-2 pb-3 border-b last:border-b-0 last:pb-0">
+              <div className="grid grid-cols-12 gap-2 items-end">
+                <div className="col-span-5">
+                  <Label className="text-xs">Nama Item</Label>
+                  <Input
+                    value={item.name}
+                    onChange={(e) => handleItemChange(index, 'name', e.target.value)}
+                    placeholder="NAMA ITEM"
+                    style={{ textTransform: 'uppercase' }}
+                    required
+                  />
+                </div>
+                <div className="col-span-2">
+                  <Label className="text-xs">Satuan</Label>
+                  <Select 
+                    value={item.satuan || 'pcs'} 
+                    onValueChange={(value) => handleItemChange(index, 'satuan', value)}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Satuan" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="pcs">Pcs</SelectItem>
+                      <SelectItem value="unit">Unit</SelectItem>
+                      <SelectItem value="box">Box</SelectItem>
+                      <SelectItem value="pack">Pack</SelectItem>
+                      <SelectItem value="set">Set</SelectItem>
+                      <SelectItem value="lusin">Lusin</SelectItem>
+                      <SelectItem value="kg">Kg</SelectItem>
+                      <SelectItem value="gram">Gram</SelectItem>
+                      <SelectItem value="liter">Liter</SelectItem>
+                      <SelectItem value="meter">Meter</SelectItem>
+                      <SelectItem value="roll">Roll</SelectItem>
+                      <SelectItem value="rim">Rim</SelectItem>
+                      <SelectItem value="lembar">Lembar</SelectItem>
+                      <SelectItem value="karton">Karton</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="col-span-2">
+                  <Label className="text-xs">Qty</Label>
+                  <Input
+                    type="text"
+                    inputMode="numeric"
+                    value={item.quantity_display || formatNumber(item.quantity)}
+                    onChange={(e) => handleItemChange(index, 'quantity', e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="col-span-2">
+                  <Label className="text-xs">Harga (Rp)</Label>
+                  <Input
+                    type="text"
+                    inputMode="numeric"
+                    value={item.unit_price_display || formatNumber(item.unit_price)}
+                    onChange={(e) => handleItemChange(index, 'unit_price', e.target.value)}
+                    placeholder="0"
+                    required
+                  />
+                </div>
+                <div className="col-span-1">
+                  {formData.items.length > 1 && (
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => handleRemoveItem(index)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  )}
+                </div>
+              </div>
+              {formData.jenis_pengiriman === 'partial' && (
+                <div className="flex items-center gap-2">
+                  <Label className="text-xs whitespace-nowrap">Tanggal Kirim:</Label>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant="outline"
+                        className="w-[200px] justify-start text-left font-normal"
+                      >
+                        <CalendarIcon className="mr-2 h-4 w-4" />
+                        {item.delivery_date ? format(new Date(item.delivery_date), 'dd MMM yyyy', { locale: id }) : 'Pilih tanggal'}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                      <Calendar
+                        mode="single"
+                        selected={item.delivery_date ? new Date(item.delivery_date) : undefined}
+                        onSelect={(date) => handleItemChange(index, 'delivery_date', date ? format(date, 'yyyy-MM-dd') : '')}
+                        disabled={(date) => date < new Date()}
+                        initialFocus
+                      />
+                    </PopoverContent>
+                  </Popover>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* PPn Option */}
+      <div className="space-y-3 border rounded-lg p-4 bg-slate-50">
+        <div className="flex items-center space-x-2">
+          <Checkbox 
+            id={isEdit ? "edit_has_ppn" : "has_ppn"}
+            checked={formData.has_ppn}
+            onCheckedChange={(checked) => setFormData({ ...formData, has_ppn: checked })}
+            data-testid="ppn-checkbox"
+          />
+          <Label htmlFor={isEdit ? "edit_has_ppn" : "has_ppn"} className="cursor-pointer">Tambahkan PPn (Pajak Pertambahan Nilai)</Label>
+        </div>
+        {formData.has_ppn && (
+          <div className="space-y-2 pl-6">
+            <Label htmlFor={isEdit ? "edit_ppn_percentage" : "ppn_percentage"}>Persentase PPn (%)</Label>
+            <Input
+              id={isEdit ? "edit_ppn_percentage" : "ppn_percentage"}
+              type="number"
+              value={formData.ppn_percentage}
+              onChange={(e) => setFormData({ ...formData, ppn_percentage: parseFloat(e.target.value) || 0 })}
+              min="0"
+              max="100"
+              step="0.1"
+              className="w-32"
+              data-testid="ppn-percentage-input"
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Calculation Summary */}
+      <div className="bg-orange-50 border border-orange-200 p-4 rounded-lg space-y-2">
+        <div className="flex justify-between text-sm">
+          <span>Subtotal</span>
+          <span className="font-mono">Rp {subtotal.toLocaleString('id-ID')}</span>
+        </div>
+        {formData.has_ppn && (
+          <div className="flex justify-between text-sm">
+            <span>PPn ({formData.ppn_percentage}%)</span>
+            <span className="font-mono">Rp {ppnAmount.toLocaleString('id-ID')}</span>
+          </div>
+        )}
+        <div className="flex justify-between font-bold text-lg border-t pt-2">
+          <span>Total Invoice</span>
+          <span className="font-mono text-orange-600">Rp {totalAmount.toLocaleString('id-ID')}</span>
+        </div>
+      </div>
+
+      {/* Notes */}
+      <div className="space-y-2">
+        <Label htmlFor={isEdit ? "edit_notes" : "notes"}>Catatan (Optional)</Label>
+        <textarea
+          id={isEdit ? "edit_notes" : "notes"}
+          className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm uppercase"
+          value={formData.notes}
+          onChange={(e) => setFormData({ ...formData, notes: e.target.value.toUpperCase() })}
+          placeholder="TAMBAHKAN CATATAN JIKA DIPERLUKAN..."
+        />
+      </div>
+
+      <Button type="submit" className="w-full bg-orange-600 hover:bg-orange-700" data-testid={isEdit ? "update-invoice-button" : "submit-invoice-button"}>
+        {isEdit ? 'Update Invoice' : 'Buat Invoice'}
+      </Button>
+    </form>
+  );
 
   if (loading) {
     return (
       <Layout>
         <div className="flex items-center justify-center h-96">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-600"></div>
         </div>
       </Layout>
     );
@@ -136,127 +761,27 @@ export default function Invoices() {
       <div className="space-y-6" data-testid="invoices-page">
         <div className="flex items-center justify-between">
           <h1 className="text-3xl font-bold" style={{ fontFamily: 'Manrope, sans-serif' }}>Invoices</h1>
-          {user?.role === 'gudang' && (
-            <Dialog open={showCreate} onOpenChange={setShowCreate}>
-              <DialogTrigger asChild>
-                <Button data-testid="create-invoice-button" className="bg-orange-600 hover:bg-orange-700">
-                  <Plus className="mr-2 h-4 w-4" /> Buat Invoice Baru
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-                <DialogHeader>
-                  <DialogTitle>Buat Invoice Baru</DialogTitle>
-                  <p className="text-sm text-slate-600">Isi form untuk membuat invoice</p>
-                </DialogHeader>
-                <form onSubmit={handleCreate} className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="po">Purchase Order (Optional)</Label>
-                    <select
-                      id="po"
-                      data-testid="invoice-po-select"
-                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                      value={formData.po_id}
-                      onChange={handlePOSelect}
-                    >
-                      <option value="">-- Tanpa PO / Invoice Langsung --</option>
-                      {pos.map(po => (
-                        <option key={po.id} value={po.id}>{po.po_number} - {po.supplier_name}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="supplier">Nama Supplier</Label>
-                    <Input
-                      id="supplier"
-                      data-testid="invoice-supplier-input"
-                      value={formData.supplier_name}
-                      onChange={(e) => setFormData({ ...formData, supplier_name: e.target.value })}
-                      required
-                      disabled={!!formData.po_id}
-                    />
-                  </div>
-
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <Label>Items</Label>
-                      {!formData.po_id && (
-                        <Button type="button" size="sm" onClick={handleAddItem}>
-                          <Plus className="h-4 w-4" />
-                        </Button>
-                      )}
-                    </div>
-                    {formData.items.map((item, index) => (
-                      <div key={index} className="grid grid-cols-12 gap-2 items-end">
-                        <div className="col-span-5">
-                          <Label className="text-xs">Nama Item</Label>
-                          <Input
-                            value={item.name}
-                            onChange={(e) => handleItemChange(index, 'name', e.target.value)}
-                            placeholder="Nama item"
-                            required
-                            disabled={!!formData.po_id}
-                          />
-                        </div>
-                        <div className="col-span-3">
-                          <Label className="text-xs">Quantity</Label>
-                          <Input
-                            type="number"
-                            value={item.quantity}
-                            onChange={(e) => handleItemChange(index, 'quantity', e.target.value)}
-                            min="1"
-                            required
-                            disabled={!!formData.po_id}
-                          />
-                        </div>
-                        <div className="col-span-3">
-                          <Label className="text-xs">Harga Satuan</Label>
-                          <Input
-                            type="number"
-                            value={item.unit_price}
-                            onChange={(e) => handleItemChange(index, 'unit_price', e.target.value)}
-                            min="0"
-                            required
-                            disabled={!!formData.po_id}
-                          />
-                        </div>
-                        {!formData.po_id && formData.items.length > 1 && (
-                          <div className="col-span-1">
-                            <Button
-                              type="button"
-                              variant="destructive"
-                              size="sm"
-                              onClick={() => handleRemoveItem(index)}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="bg-slate-100 p-3 rounded-md">
-                    <p className="text-sm font-semibold">Total: Rp {totalAmount.toLocaleString('id-ID')}</p>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="notes">Catatan (Optional)</Label>
-                    <textarea
-                      id="notes"
-                      className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                      value={formData.notes}
-                      onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                    />
-                  </div>
-
-                  <Button type="submit" className="w-full" data-testid="submit-invoice-button">
-                    Buat Invoice
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={fetchInvoices} data-testid="refresh-invoice-button">
+              <RefreshCw className="mr-2 h-4 w-4" /> Refresh
+            </Button>
+            {['purchasing', 'gudang', 'admin'].includes(user?.role) && (
+              <Dialog open={showCreate} onOpenChange={(open) => { setShowCreate(open); if (!open) resetForm(); }}>
+                <DialogTrigger asChild>
+                  <Button data-testid="create-invoice-button" className="bg-orange-600 hover:bg-orange-700">
+                    <Plus className="mr-2 h-4 w-4" /> Buat Invoice Baru
                   </Button>
-                </form>
-              </DialogContent>
-            </Dialog>
-          )}
+                </DialogTrigger>
+                <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+                  <DialogHeader>
+                    <DialogTitle>Buat Invoice Baru</DialogTitle>
+                    <p className="text-sm text-slate-600">Isi form untuk membuat Invoice baru</p>
+                  </DialogHeader>
+                  {renderForm(false)}
+                </DialogContent>
+              </Dialog>
+            )}
+          </div>
         </div>
 
         <Card>
@@ -270,11 +795,11 @@ export default function Invoices() {
                   <thead>
                     <tr className="bg-slate-50 text-left">
                       <th className="px-4 py-3 text-sm font-semibold">Invoice Number</th>
-                      <th className="px-4 py-3 text-sm font-semibold">PO Number</th>
+                      <th className="px-4 py-3 text-sm font-semibold">Tanggal</th>
                       <th className="px-4 py-3 text-sm font-semibold">Supplier</th>
-                      <th className="px-4 py-3 text-sm font-semibold">Total Amount</th>
+                      <th className="px-4 py-3 text-sm font-semibold">Perusahaan</th>
+                      <th className="px-4 py-3 text-sm font-semibold">Total</th>
                       <th className="px-4 py-3 text-sm font-semibold">Status</th>
-                      <th className="px-4 py-3 text-sm font-semibold">Created By</th>
                       <th className="px-4 py-3 text-sm font-semibold">Actions</th>
                     </tr>
                   </thead>
@@ -282,11 +807,11 @@ export default function Invoices() {
                     {invoices.map((invoice) => (
                       <tr key={invoice.id} className="border-b hover:bg-slate-50" data-testid={`invoice-row-${invoice.id}`}>
                         <td className="px-4 py-3 font-mono text-sm font-semibold">{invoice.invoice_number}</td>
-                        <td className="px-4 py-3 font-mono text-sm">{invoice.po_number || '-'}</td>
+                        <td className="px-4 py-3 text-sm">{new Date(invoice.invoice_date).toLocaleDateString('id-ID')}</td>
                         <td className="px-4 py-3">{invoice.supplier_name}</td>
+                        <td className="px-4 py-3">{invoice.company_name || '-'}</td>
                         <td className="px-4 py-3 font-mono">Rp {invoice.total_amount.toLocaleString('id-ID')}</td>
                         <td className="px-4 py-3"><StatusBadge status={invoice.status} /></td>
-                        <td className="px-4 py-3 text-sm">{invoice.created_by_name}</td>
                         <td className="px-4 py-3">
                           <div className="flex gap-2">
                             <Button
@@ -294,17 +819,40 @@ export default function Invoices() {
                               variant="outline"
                               onClick={() => { setSelectedInvoice(invoice); setShowDetail(true); }}
                               data-testid={`view-invoice-${invoice.id}`}
+                              title="Lihat Detail"
                             >
                               <Eye className="h-4 w-4" />
                             </Button>
-                            {invoice.status === 'draft' && invoice.created_by === user?.id && (
-                              <Button
-                                size="sm"
-                                onClick={() => handleSubmit(invoice.id)}
-                                data-testid={`submit-invoice-${invoice.id}`}
-                              >
-                                <Send className="h-4 w-4" />
-                              </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handlePrint(invoice)}
+                              data-testid={`print-invoice-${invoice.id}`}
+                              title="Print PDF"
+                            >
+                              <Printer className="h-4 w-4" />
+                            </Button>
+                            {invoice.status === 'draft' && ['purchasing', 'gudang', 'admin'].includes(user?.role) && (
+                              <>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => openEdit(invoice)}
+                                  data-testid={`edit-invoice-${invoice.id}`}
+                                  title="Edit Invoice"
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  className="bg-orange-600 hover:bg-orange-700"
+                                  onClick={() => handleSubmit(invoice.id)}
+                                  data-testid={`submit-invoice-${invoice.id}`}
+                                  title="Submit Invoice"
+                                >
+                                  <Send className="h-4 w-4" />
+                                </Button>
+                              </>
                             )}
                           </div>
                         </td>
@@ -319,14 +867,32 @@ export default function Invoices() {
           </CardContent>
         </Card>
 
-        <Dialog open={showDetail} onOpenChange={setShowDetail}>
-          <DialogContent className="max-w-2xl">
+        {/* Edit Dialog */}
+        <Dialog open={showEdit} onOpenChange={(open) => { setShowEdit(open); if (!open) resetForm(); }}>
+          <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle>Detail Invoice</DialogTitle>
-              <p className="text-sm text-slate-600">Informasi lengkap invoice</p>
+              <DialogTitle>Edit Invoice</DialogTitle>
+              <p className="text-sm text-slate-600">Update data Invoice {selectedInvoice?.invoice_number}</p>
+            </DialogHeader>
+            {renderForm(true)}
+          </DialogContent>
+        </Dialog>
+
+        {/* Detail Dialog */}
+        <Dialog open={showDetail} onOpenChange={setShowDetail}>
+          <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="flex items-center justify-between">
+                <span>Detail Invoice</span>
+                {selectedInvoice && (
+                  <Button size="sm" variant="outline" onClick={() => handlePrint(selectedInvoice)}>
+                    <Printer className="h-4 w-4 mr-2" /> Print PDF
+                  </Button>
+                )}
+              </DialogTitle>
             </DialogHeader>
             {selectedInvoice && (
-              <div className="space-y-4">
+              <div className="space-y-4" id="print-content">
                 <WorkflowStepper currentStatus={selectedInvoice.status} />
                 
                 <div className="grid grid-cols-2 gap-4">
@@ -335,48 +901,85 @@ export default function Invoices() {
                     <p className="font-mono font-semibold">{selectedInvoice.invoice_number}</p>
                   </div>
                   <div>
-                    <p className="text-sm text-slate-600">PO Number</p>
-                    <p className="font-mono font-semibold">{selectedInvoice.po_number || '-'}</p>
+                    <p className="text-sm text-slate-600">Tanggal Invoice</p>
+                    <p className="font-semibold">{new Date(selectedInvoice.invoice_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
                   </div>
                   <div>
                     <p className="text-sm text-slate-600">Supplier</p>
                     <p className="font-semibold">{selectedInvoice.supplier_name}</p>
                   </div>
                   <div>
-                    <p className="text-sm text-slate-600">Status</p>
-                    <StatusBadge status={selectedInvoice.status} />
+                    <p className="text-sm text-slate-600">Email Supplier</p>
+                    <p className="font-semibold">{selectedInvoice.email_supplier || selectedInvoice.supplier_data?.email || '-'}</p>
                   </div>
-                  <div className="col-span-2">
-                    <p className="text-sm text-slate-600">Total Amount</p>
-                    <p className="font-mono font-semibold text-lg">Rp {selectedInvoice.total_amount.toLocaleString('id-ID')}</p>
+                  <div>
+                    <p className="text-sm text-slate-600">Ditujukan untuk</p>
+                    <p className="font-semibold">{selectedInvoice.company_name || '-'}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-slate-600">Termin Pembayaran</p>
+                    <p className="font-semibold">{selectedInvoice.termin_pembayaran ? `${selectedInvoice.termin_pembayaran} Hari` : '-'}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-slate-600">Jenis Pengiriman</p>
+                    <p className="font-semibold capitalize">{selectedInvoice.jenis_pengiriman === 'full' ? 'Full (Sekaligus)' : 'Partial (Bertahap)'}</p>
                   </div>
                 </div>
+
+                {selectedInvoice.alamat_pengiriman && selectedInvoice.alamat_pengiriman.length > 0 && (
+                  <div>
+                    <p className="text-sm text-slate-600 mb-1">Alamat Pengiriman</p>
+                    {selectedInvoice.alamat_pengiriman.map((addr, idx) => (
+                      <p key={idx} className="text-sm bg-slate-50 p-2 rounded mb-1">{addr}</p>
+                    ))}
+                  </div>
+                )}
 
                 <div>
                   <p className="text-sm text-slate-600 mb-2">Items</p>
                   <div className="bg-slate-50 rounded-lg p-4 space-y-2">
                     {selectedInvoice.items.map((item, index) => (
-                      <div key={index} className="flex justify-between items-center">
+                      <div key={index} className="flex justify-between items-center border-b pb-2 last:border-b-0">
                         <div>
                           <p className="font-semibold">{item.name}</p>
-                          <p className="text-sm text-slate-600">{item.quantity} x Rp {item.unit_price.toLocaleString('id-ID')}</p>
+                          <p className="text-sm text-slate-600">
+                            {item.quantity} x Rp {(item.unit_price || 0).toLocaleString('id-ID')}
+                            {item.delivery_date && ` | Kirim: ${new Date(item.delivery_date).toLocaleDateString('id-ID')}`}
+                          </p>
                         </div>
-                        <p className="font-mono font-semibold">Rp {(item.quantity * item.unit_price).toLocaleString('id-ID')}</p>
+                        <p className="font-mono font-semibold">Rp {((item.quantity || 0) * (item.unit_price || 0)).toLocaleString('id-ID')}</p>
                       </div>
                     ))}
+                  </div>
+                </div>
+
+                <div className="bg-orange-50 border border-orange-200 p-4 rounded-lg space-y-2">
+                  <div className="flex justify-between text-sm">
+                    <span>Subtotal</span>
+                    <span className="font-mono">Rp {(selectedInvoice.subtotal || selectedInvoice.total_amount).toLocaleString('id-ID')}</span>
+                  </div>
+                  {selectedInvoice.has_ppn && (
+                    <div className="flex justify-between text-sm">
+                      <span>PPn ({selectedInvoice.ppn_percentage}%)</span>
+                      <span className="font-mono">Rp {(selectedInvoice.ppn_amount || 0).toLocaleString('id-ID')}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between font-bold text-lg border-t pt-2">
+                    <span>Total Invoice</span>
+                    <span className="font-mono text-orange-600">Rp {(selectedInvoice.total_amount || 0).toLocaleString('id-ID')}</span>
                   </div>
                 </div>
 
                 {selectedInvoice.notes && (
                   <div>
                     <p className="text-sm text-slate-600">Catatan</p>
-                    <p className="text-sm">{selectedInvoice.notes}</p>
+                    <p className="text-sm bg-slate-50 p-2 rounded">{selectedInvoice.notes}</p>
                   </div>
                 )}
 
-                <div>
-                  <p className="text-sm text-slate-600">Created By</p>
-                  <p className="font-semibold">{selectedInvoice.created_by_name}</p>
+                <div className="flex justify-between text-sm text-slate-600 pt-2 border-t">
+                  <span>Dibuat oleh: {selectedInvoice.created_by_name}</span>
+                  <span>Status: <StatusBadge status={selectedInvoice.status} /></span>
                 </div>
               </div>
             )}
