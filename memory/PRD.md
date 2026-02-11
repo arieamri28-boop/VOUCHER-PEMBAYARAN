@@ -78,6 +78,10 @@ Aplikasi multi-user billing dan payment dengan fitur Purchase Order (PO) creatio
 - **Fixed error handling** - validation errors from API now display properly (not as React objects)
 - **Added UPPERCASE transformation** for all text inputs (except email which is lowercase)
 - **Fixed date picker for delivery date** - now uses Calendar component with popup instead of manual input
+- **Fixed calendar shadow issue** - was using Calendar component instead of CalendarIcon
+- **Enhanced Dialog** - now supports:
+  - Draggable (can be moved by dragging header)
+  - Maximize/Minimize buttons
 - **Enhanced Dashboard** with:
   - Clickable stats cards that navigate to relevant pages
   - PO per Supplier chart (Top 5)
