@@ -552,6 +552,74 @@ async def get_purchase_order(po_id: str, current_user: User = Depends(get_curren
         po['updated_at'] = datetime.fromisoformat(po['updated_at'])
     return PurchaseOrder(**po)
 
+@api_router.put("/purchase-orders/{po_id}", response_model=PurchaseOrder)
+async def update_purchase_order(po_id: str, po_data: POUpdate, current_user: User = Depends(get_current_user)):
+    if current_user.role not in ["purchasing", "admin"]:
+        raise HTTPException(status_code=403, detail="Only purchasing/admin users can edit POs")
+    
+    po = await db.purchase_orders.find_one({"id": po_id}, {"_id": 0})
+    if not po:
+        raise HTTPException(status_code=404, detail="Purchase order not found")
+    
+    if po['status'] != 'draft':
+        raise HTTPException(status_code=400, detail="Only draft POs can be edited")
+    
+    update_data = {}
+    
+    if po_data.supplier_id:
+        supplier = await db.suppliers.find_one({"id": po_data.supplier_id}, {"_id": 0})
+        if not supplier:
+            raise HTTPException(status_code=404, detail="Supplier not found")
+        update_data['supplier_id'] = po_data.supplier_id
+        update_data['supplier_name'] = supplier['nama_supplier']
+        update_data['supplier_data'] = supplier
+    
+    if po_data.company_id:
+        company = await db.companies.find_one({"id": po_data.company_id}, {"_id": 0})
+        if not company:
+            raise HTTPException(status_code=404, detail="Company not found")
+        update_data['company_id'] = po_data.company_id
+        update_data['company_name'] = company['nama_perusahaan']
+        update_data['company_data'] = company
+    
+    if po_data.email_supplier is not None:
+        update_data['email_supplier'] = po_data.email_supplier
+    if po_data.alamat_pengiriman is not None:
+        update_data['alamat_pengiriman'] = po_data.alamat_pengiriman
+    if po_data.termin_pembayaran is not None:
+        update_data['termin_pembayaran'] = po_data.termin_pembayaran
+    if po_data.jenis_pengiriman is not None:
+        update_data['jenis_pengiriman'] = po_data.jenis_pengiriman
+    if po_data.notes is not None:
+        update_data['notes'] = po_data.notes
+    if po_data.has_ppn is not None:
+        update_data['has_ppn'] = po_data.has_ppn
+    if po_data.ppn_percentage is not None:
+        update_data['ppn_percentage'] = po_data.ppn_percentage
+    
+    if po_data.items is not None:
+        update_data['items'] = po_data.items
+        subtotal = sum(item.get('quantity', 0) * item.get('unit_price', 0) for item in po_data.items)
+        update_data['subtotal'] = subtotal
+        has_ppn = po_data.has_ppn if po_data.has_ppn is not None else po.get('has_ppn', False)
+        ppn_pct = po_data.ppn_percentage if po_data.ppn_percentage is not None else po.get('ppn_percentage', 0)
+        ppn_amount = subtotal * (ppn_pct / 100) if has_ppn else 0
+        update_data['ppn_amount'] = ppn_amount
+        update_data['total_amount'] = subtotal + ppn_amount
+    
+    update_data['updated_at'] = datetime.now(timezone.utc).isoformat()
+    
+    await db.purchase_orders.update_one({"id": po_id}, {"$set": update_data})
+    
+    updated_po = await db.purchase_orders.find_one({"id": po_id}, {"_id": 0})
+    if isinstance(updated_po.get('po_date'), str):
+        updated_po['po_date'] = datetime.fromisoformat(updated_po['po_date'])
+    if isinstance(updated_po.get('created_at'), str):
+        updated_po['created_at'] = datetime.fromisoformat(updated_po['created_at'])
+    if isinstance(updated_po.get('updated_at'), str):
+        updated_po['updated_at'] = datetime.fromisoformat(updated_po['updated_at'])
+    return PurchaseOrder(**updated_po)
+
 @api_router.patch("/purchase-orders/{po_id}/submit")
 async def submit_purchase_order(po_id: str, current_user: User = Depends(get_current_user)):
     po = await db.purchase_orders.find_one({"id": po_id}, {"_id": 0})
