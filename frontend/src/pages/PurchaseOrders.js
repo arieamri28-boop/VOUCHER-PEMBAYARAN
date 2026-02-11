@@ -109,7 +109,7 @@ export default function PurchaseOrders() {
 
   const handleItemChange = (index, field, value) => {
     const newItems = [...formData.items];
-    if (field === 'name' || field === 'delivery_date') {
+    if (field === 'name' || field === 'delivery_date' || field === 'satuan') {
       newItems[index][field] = value;
     } else if (field === 'quantity') {
       // Handle quantity with thousand separator, no leading zeros or negative
