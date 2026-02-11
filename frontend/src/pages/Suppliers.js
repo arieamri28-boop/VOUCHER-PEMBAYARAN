@@ -35,6 +35,32 @@ export default function Suppliers() {
     nama_kontak_person: ''
   });
 
+  // Helper function to update form data with uppercase (except email)
+  const updateFormField = (field, value) => {
+    if (field === 'email') {
+      setFormData({ ...formData, [field]: value.toLowerCase() });
+    } else if (field === 'nomor_rekening' || field === 'nomor_kontak_person' || field === 'nomor_wa' || field === 'nomor_npwp') {
+      // Keep numbers as-is
+      setFormData({ ...formData, [field]: value });
+    } else {
+      setFormData({ ...formData, [field]: value.toUpperCase() });
+    }
+  };
+
+  // Helper to extract error message from API response
+  const getErrorMessage = (error, defaultMsg) => {
+    const detail = error.response?.data?.detail;
+    if (!detail) return defaultMsg;
+    if (typeof detail === 'string') return detail;
+    if (Array.isArray(detail)) {
+      return detail.map(e => e.msg || e.message || JSON.stringify(e)).join(', ');
+    }
+    if (typeof detail === 'object') {
+      return detail.msg || detail.message || JSON.stringify(detail);
+    }
+    return defaultMsg;
+  };
+
   useEffect(() => {
     fetchSuppliers();
     fetchBanks();
