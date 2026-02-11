@@ -64,7 +64,7 @@ export default function Companys() {
   const handleCreate = async (e) => {
     e.preventDefault();
     try {
-      await axios.post(`${API_URL}/companys`, formData);
+      await axios.post(`${API_URL}/companies`, formData);
       toast.success('Company berhasil ditambahkan!');
       setShowCreate(false);
       resetForm();
@@ -77,7 +77,7 @@ export default function Companys() {
   const handleEdit = async (e) => {
     e.preventDefault();
     try {
-      await axios.put(`${API_URL}/companys/${selectedCompany.id}`, formData);
+      await axios.put(`${API_URL}/companies/${selectedCompany.id}`, formData);
       toast.success('Company berhasil diupdate!');
       setShowEdit(false);
       resetForm();
@@ -90,7 +90,7 @@ export default function Companys() {
   const handleDelete = async (companyId) => {
     if (!window.confirm('Yakin ingin menghapus company ini?')) return;
     try {
-      await axios.delete(`${API_URL}/companys/${companyId}`);
+      await axios.delete(`${API_URL}/companies/${companyId}`);
       toast.success('Company berhasil dihapus!');
       fetchCompanys();
     } catch (error) {
