@@ -4,7 +4,7 @@ import json
 from datetime import datetime
 
 class PaymentSystemAPITester:
-    def __init__(self, base_url="https://multi-user-billing.preview.emergentagent.com/api"):
+    def __init__(self, base_url="https://po-billing-app.preview.emergentagent.com/api"):
         self.base_url = base_url
         self.tokens = {}
         self.users = {}
