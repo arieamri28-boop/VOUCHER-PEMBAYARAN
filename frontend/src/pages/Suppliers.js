@@ -191,6 +191,20 @@ export default function Suppliers() {
                   </div>
 
                   <div className="space-y-2">
+                    <Label htmlFor="nomor_wa">Nomor WhatsApp</Label>
+                    <Input
+                      id="nomor_wa"
+                      type="tel"
+                      pattern="[0-9]{10,15}"
+                      maxLength="15"
+                      value={formData.nomor_wa}
+                      onChange={(e) => setFormData({ ...formData, nomor_wa: e.target.value.replace(/[^0-9]/g, '') })}
+                      placeholder="6281234567890"
+                    />
+                    <p className="text-xs text-slate-500">Format: 62 + nomor (contoh: 6281234567890)</p>
+                  </div>
+
+                  <div className="space-y-2">
                     <Label htmlFor="alamat">Alamat Lengkap *</Label>
                     <textarea
                       id="alamat"
