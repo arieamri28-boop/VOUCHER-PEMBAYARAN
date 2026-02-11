@@ -46,7 +46,7 @@ def generate_company_abbreviation(company_name: str) -> str:
     return abbr[:4] if abbr else "XX"  # Max 4 characters
 
 UserRole = Literal["purchasing", "gudang", "account_payable", "internal", "approval", "admin"]
-DocumentStatus = Literal["draft", "submitted", "approved", "rejected", "paid", "cancelled"]
+DocumentStatus = Literal["draft", "submitted", "approved", "rejected", "paid", "cancelled", "diterima", "diterima_adj", "reject"]
 
 class User(BaseModel):
     model_config = ConfigDict(extra="ignore")
