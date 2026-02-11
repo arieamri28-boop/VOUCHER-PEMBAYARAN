@@ -1,0 +1,105 @@
+# PayFlow - Billing & Payment Management System
+
+## Original Problem Statement
+Aplikasi multi-user billing dan payment dengan fitur Purchase Order (PO) creation. Modul utama: Supplier, Company, Purchase Orders, Invoices, Payment Requests.
+
+## Core Requirements
+
+### 1. Supplier & Company Database
+- **Fields wajib:** Nama, Alamat Lengkap, NPWP, Nama Bank (dropdown searchable), Nomor Rekening, Nama Pemilik Rekening, Email, Nama Kontak Person, Nomor Kontak Person (10-13 digit)
+- **CRUD Operations:** Create, Read, Update, Delete
+- **UI Features:** Refresh button, Edit button, Delete button dengan konfirmasi
+
+### 2. Enhanced PO Creation Form
+- Tanggal PO (auto-filled)
+- Nomor PO (auto-generated)
+- Ditujukan untuk (dropdown dari Company database)
+- Alamat Pengiriman (manual input)
+- Termin (7, 14, 20, 30 hari)
+- Jenis Pengiriman (Full/Partial)
+- Kalkulasi: Total PO = Subtotal + PPn (opt-in dengan persentase)
+
+### 3. User Roles
+- purchasing, gudang, account_payable, internal, approval, admin
+
+## What's Been Implemented
+
+### Completed - February 2026
+- [x] Full-stack React + Flask + MongoDB application
+- [x] User authentication (register/login) 
+- [x] Dashboard with navigation
+- [x] Suppliers module - full CRUD with searchable bank dropdown
+- [x] Companies module - full CRUD with searchable bank dropdown
+- [x] Bank data seeding from Excel file
+- [x] SearchableBankSelect custom component
+- [x] Purchase Orders module (basic form with VAT calculation)
+- [x] Invoices module
+- [x] Payment Requests module
+- [x] Users management (admin only)
+- [x] Edit & Delete buttons with functionality
+- [x] Refresh buttons for data reload
+
+### Bug Fixes Applied
+- Fixed Companies.js crash (fetchCompanies -> fetchCompanys typo)
+- Fixed API endpoint mismatch (companys -> companies)
+- Fixed field name mismatch (nama_company -> nama_perusahaan)
+- Fixed form input focus-jumping issues
+- Fixed backward compatibility for legacy data without new fields
+
+## Architecture
+
+```
+/app
+├── backend/
+│   ├── server.py          # Main FastAPI application
+│   ├── models/            # Database models
+│   └── requirements.txt
+├── frontend/
+│   ├── src/
+│   │   ├── components/    # Reusable components (Layout, SearchableBankSelect)
+│   │   ├── pages/         # Page components
+│   │   ├── contexts/      # AuthContext
+│   │   └── App.js         # Router
+│   └── package.json
+└── memory/                # Documentation
+```
+
+## API Endpoints
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| /api/auth/register | POST | Register new user |
+| /api/auth/login | POST | User login |
+| /api/suppliers | GET, POST | List/Create suppliers |
+| /api/suppliers/{id} | PUT, DELETE | Update/Delete supplier |
+| /api/companies | GET, POST | List/Create companies |
+| /api/companies/{id} | PUT, DELETE | Update/Delete company |
+| /api/banks | GET | List all banks |
+| /api/purchase-orders | GET, POST | List/Create PO |
+| /api/invoices | GET, POST | List/Create invoices |
+| /api/payment-requests | GET, POST | List/Create payment requests |
+
+## Test Credentials
+- Email: admin@example.com
+- Password: password123
+- Role: admin
+
+## Prioritized Backlog
+
+### P0 - Completed
+- [x] Fix Companies page crash
+
+### P1 - Next
+- [ ] E2E testing alur lengkap PO (create supplier -> create company -> create PO)
+- [ ] Verify VAT calculation in PO form
+- [ ] Verify partial delivery date UI
+
+### P2 - Future
+- [ ] Notification system (SendGrid/Twilio) for payment status
+- [ ] Enhance Partial Delivery UI
+- [ ] Export to PDF/Excel
+
+### P3 - Nice to Have
+- [ ] Refactor Suppliers.js and Companies.js to share common components
+- [ ] Add pagination for large datasets
+- [ ] Add search/filter functionality
