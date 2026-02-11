@@ -860,19 +860,44 @@ async def confirm_purchase_order(po_id: str, confirmation: POConfirmation, curre
     if not po:
         raise HTTPException(status_code=404, detail="Purchase order not found")
     
-    if po['status'] != 'submitted':
-        raise HTTPException(status_code=400, detail="Only submitted POs can be confirmed")
+    # Allow confirmation for submitted or diterima_partial status
+    if po['status'] not in ['submitted', 'diterima_partial']:
+        raise HTTPException(status_code=400, detail="Only submitted or partial POs can be confirmed")
+    
+    # Save original total if not already saved
+    original_total = po.get('original_total') or po.get('total_amount', 0)
     
     update_data = {
-        "status": confirmation.status,
         "tanggal_terima": confirmation.tanggal_terima,
         "confirmed_by": current_user.id,
         "confirmed_by_name": current_user.name,
         "confirmed_at": datetime.now(timezone.utc).isoformat(),
-        "updated_at": datetime.now(timezone.utc).isoformat()
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+        "original_total": original_total
     }
     
-    if confirmation.status == "diterima_adj":
+    # For partial delivery
+    if confirmation.status == "diterima_partial":
+        if not confirmation.received_items:
+            raise HTTPException(status_code=400, detail="received_items is required for partial delivery")
+        
+        # Track received items
+        existing_received = po.get('received_items', [])
+        update_data["received_items"] = confirmation.received_items
+        update_data["status"] = "diterima_partial"
+        
+        # Calculate received total
+        received_total = 0
+        for item in confirmation.received_items:
+            if item.get('received', False):
+                received_total += (item.get('received_qty', item.get('quantity', 0)) * item.get('unit_price', 0))
+        update_data["received_total"] = received_total
+        
+    elif confirmation.status == "diterima":
+        update_data["status"] = "diterima"
+        update_data["received_total"] = po.get('total_amount', 0)
+        
+    elif confirmation.status == "diterima_adj":
         if confirmation.alasan_tidak_sesuai:
             update_data["alasan_tidak_sesuai"] = confirmation.alasan_tidak_sesuai
         if confirmation.items:
@@ -885,6 +910,12 @@ async def confirm_purchase_order(po_id: str, confirmation: POConfirmation, curre
             ppn_amount = subtotal * (ppn_pct / 100) if has_ppn else 0
             update_data["ppn_amount"] = ppn_amount
             update_data["total_amount"] = subtotal + ppn_amount
+            update_data["received_total"] = subtotal + ppn_amount
+        update_data["status"] = "diterima_adj"
+        
+    elif confirmation.status == "reject":
+        update_data["status"] = "reject"
+        update_data["received_total"] = 0
     
     await db.purchase_orders.update_one({"id": po_id}, {"$set": update_data})
     
@@ -896,6 +927,90 @@ async def confirm_purchase_order(po_id: str, confirmation: POConfirmation, curre
     if isinstance(updated_po.get('updated_at'), str):
         updated_po['updated_at'] = datetime.fromisoformat(updated_po['updated_at'])
     return PurchaseOrder(**updated_po)
+
+@api_router.post("/purchase-orders/{po_id}/submit-to-ap")
+async def submit_po_to_ap(po_id: str, submit_data: POPartialSubmit, current_user: User = Depends(get_current_user)):
+    """Submit confirmed PO items to Account Payable by creating an invoice"""
+    if current_user.role not in ["gudang", "admin"]:
+        raise HTTPException(status_code=403, detail="Only gudang/admin users can submit to AP")
+    
+    po = await db.purchase_orders.find_one({"id": po_id}, {"_id": 0})
+    if not po:
+        raise HTTPException(status_code=404, detail="Purchase order not found")
+    
+    # Can only submit confirmed POs to AP
+    if po['status'] not in ['diterima', 'diterima_adj', 'diterima_partial']:
+        raise HTTPException(status_code=400, detail="Only confirmed POs can be submitted to AP")
+    
+    # Get company for invoice number
+    company = await db.companies.find_one({"id": po.get('company_id')}, {"_id": 0})
+    company_abbr = generate_company_abbreviation(company['nama_perusahaan']) if company else "XXX"
+    company_inv_count = await db.invoices_full.count_documents({"company_id": po.get('company_id')})
+    invoice_number = f"INV-{company_abbr}-{company_inv_count + 1:05d}"
+    
+    # Calculate totals for submitted items
+    items_to_submit = submit_data.items_to_submit
+    subtotal = sum(item.get('quantity', 0) * item.get('unit_price', 0) for item in items_to_submit)
+    has_ppn = po.get('has_ppn', False)
+    ppn_pct = po.get('ppn_percentage', 0)
+    ppn_amount = subtotal * (ppn_pct / 100) if has_ppn else 0
+    total_amount = subtotal + ppn_amount
+    
+    # Create invoice
+    from models import InvoiceFull
+    invoice = {
+        "id": str(uuid.uuid4()),
+        "invoice_number": invoice_number,
+        "invoice_date": datetime.now(timezone.utc).isoformat(),
+        "po_id": po_id,
+        "po_number": po.get('po_number'),
+        "supplier_id": po.get('supplier_id'),
+        "supplier_name": po.get('supplier_name'),
+        "supplier_data": po.get('supplier_data'),
+        "email_supplier": po.get('email_supplier'),
+        "nomor_wa_supplier": po.get('nomor_wa_supplier'),
+        "company_id": po.get('company_id'),
+        "company_name": po.get('company_name'),
+        "company_data": po.get('company_data'),
+        "alamat_pengiriman": po.get('alamat_pengiriman'),
+        "termin_pembayaran": po.get('termin_pembayaran'),
+        "jenis_pengiriman": po.get('jenis_pengiriman'),
+        "items": items_to_submit,
+        "subtotal": subtotal,
+        "has_ppn": has_ppn,
+        "ppn_percentage": ppn_pct,
+        "ppn_amount": ppn_amount,
+        "total_amount": total_amount,
+        "status": "submitted",
+        "created_by": current_user.id,
+        "created_by_name": current_user.name,
+        "notes": f"Generated from PO {po.get('po_number')} - Tanggal Terima: {submit_data.tanggal_terima}",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.invoices_full.insert_one(invoice)
+    
+    # Update PO with linked invoice
+    linked_invoices = po.get('linked_invoices', []) or []
+    linked_invoices.append(invoice['id'])
+    await db.purchase_orders.update_one(
+        {"id": po_id}, 
+        {"$set": {
+            "linked_invoices": linked_invoices,
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }}
+    )
+    
+    # Remove _id before returning
+    invoice.pop('_id', None)
+    
+    return {
+        "message": "Invoice created and submitted to AP",
+        "invoice_number": invoice_number,
+        "invoice_id": invoice['id'],
+        "total_amount": total_amount
+    }
 
 @api_router.post("/invoices", response_model=Invoice)
 async def create_invoice(invoice_data: InvoiceCreate, current_user: User = Depends(get_current_user)):
