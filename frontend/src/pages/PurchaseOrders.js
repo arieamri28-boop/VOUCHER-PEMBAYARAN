@@ -1353,9 +1353,22 @@ export default function PurchaseOrders() {
                                 </Button>
                               </>
                             )}
-                            {/* Gudang Actions - Only for submitted POs */}
-                            {po.status === 'submitted' && ['gudang', 'admin'].includes(user?.role) && (
-                              <div className="flex gap-1">
+                            {/* Gudang Actions - For submitted and partial POs */}
+                            {(po.status === 'submitted' || po.status === 'diterima_partial') && ['gudang', 'admin'].includes(user?.role) && (
+                              <div className="flex gap-1 flex-wrap">
+                                {/* Partial button - only for partial delivery type */}
+                                {po.jenis_pengiriman === 'partial' && (
+                                  <Button
+                                    size="sm"
+                                    className="bg-orange-500 hover:bg-orange-600 text-white text-xs px-2"
+                                    onClick={() => openPartialDialog(po)}
+                                    data-testid={`confirm-partial-${po.id}`}
+                                    title="Partial Delivery"
+                                  >
+                                    <Package className="h-3 w-3 mr-1" />
+                                    Partial
+                                  </Button>
+                                )}
                                 <Button
                                   size="sm"
                                   className="bg-green-600 hover:bg-green-700 text-white text-xs px-2"
@@ -1385,6 +1398,29 @@ export default function PurchaseOrders() {
                                   Reject
                                 </Button>
                               </div>
+                            )}
+                            {/* Submit to AP - For confirmed POs */}
+                            {['diterima', 'diterima_adj', 'diterima_partial'].includes(po.status) && ['gudang', 'admin'].includes(user?.role) && (
+                              <Button
+                                size="sm"
+                                className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs px-2"
+                                onClick={() => {
+                                  setSelectedPO(po);
+                                  const items = (po.items || []).map((item, idx) => ({
+                                    ...item,
+                                    index: idx,
+                                    received: true,
+                                    received_qty: item.quantity
+                                  }));
+                                  setPartialItems(items);
+                                  setTanggalTerima(po.tanggal_terima ? new Date(po.tanggal_terima) : new Date());
+                                  setShowSubmitToAP(true);
+                                }}
+                                data-testid={`submit-ap-${po.id}`}
+                                title="Submit ke AP"
+                              >
+                                Submit AP
+                              </Button>
                             )}
                           </div>
                         </td>
