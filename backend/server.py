@@ -139,6 +139,7 @@ class Company(BaseModel):
     nomor_rekening: str
     nama_pemilik_rekening: str
     email: EmailStr
+    nomor_wa: Optional[str] = None
     nomor_kontak_person: Optional[str] = None
     nama_kontak_person: Optional[str] = None
     kontak_person: Optional[str] = None
@@ -152,6 +153,7 @@ class CompanyCreate(BaseModel):
     nomor_rekening: str
     nama_pemilik_rekening: str
     email: EmailStr
+    nomor_wa: Optional[str] = None
     nomor_kontak_person: str
     nama_kontak_person: str
 
