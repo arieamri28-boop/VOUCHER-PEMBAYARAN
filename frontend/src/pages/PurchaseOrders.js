@@ -48,6 +48,7 @@ export default function PurchaseOrders() {
     supplier_id: '',
     company_id: '',
     email_supplier: '',
+    nomor_wa_supplier: '',
     alamat_pengiriman: [''],
     termin_pembayaran: 7,
     jenis_pengiriman: 'full',
