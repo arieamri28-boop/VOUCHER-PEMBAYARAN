@@ -77,6 +77,12 @@ Aplikasi multi-user billing dan payment dengan fitur Purchase Order (PO) creatio
 - Fixed backward compatibility for legacy data without new fields
 - **Fixed error handling** - validation errors from API now display properly (not as React objects)
 - **Added UPPERCASE transformation** for all text inputs (except email which is lowercase)
+- **Fixed date picker for delivery date** - now uses Calendar component with popup instead of manual input
+- **Enhanced Dashboard** with:
+  - Clickable stats cards that navigate to relevant pages
+  - PO per Supplier chart (Top 5)
+  - Nilai PO per Perusahaan chart (Top 5)
+  - Recent POs that are clickable to view details
 
 ## Architecture
 
