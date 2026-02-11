@@ -273,7 +273,8 @@ export default function Companys() {
                 </form>
               </DialogContent>
             </Dialog>
-          )}
+            )}
+          </div>
         </div>
 
         <Card>
