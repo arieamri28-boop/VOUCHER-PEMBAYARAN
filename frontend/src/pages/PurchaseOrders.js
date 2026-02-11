@@ -272,32 +272,36 @@ export default function PurchaseOrders() {
           <!DOCTYPE html>
           <html>
           <head>
-            <title>PO-${po.po_number}</title>
+            <title>${po.po_number}</title>
             <style>
               body { font-family: Arial, sans-serif; padding: 20px; }
-              .header { text-align: center; margin-bottom: 30px; }
-              .header h1 { margin: 0; color: #1e40af; }
+              .header { text-align: center; margin-bottom: 30px; border-bottom: 3px solid #1e40af; padding-bottom: 20px; }
+              .header h1 { margin: 0; color: #1e40af; font-size: 28px; }
+              .header h2 { margin: 10px 0 0 0; color: #334155; font-size: 22px; font-weight: bold; }
               .po-info { display: flex; justify-content: space-between; margin-bottom: 20px; }
               .po-info div { width: 48%; }
+              .po-info p { margin: 5px 0; }
               .section { margin-bottom: 20px; }
               .section-title { font-weight: bold; background: #f1f5f9; padding: 8px; margin-bottom: 10px; }
               table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
               th, td { border: 1px solid #e2e8f0; padding: 10px; text-align: left; }
               th { background: #f1f5f9; }
               .text-right { text-align: right; }
+              .text-center { text-align: center; }
               .total-section { background: #eff6ff; padding: 15px; border-radius: 8px; }
               .total-row { display: flex; justify-content: space-between; margin-bottom: 5px; }
               .total-final { font-size: 18px; font-weight: bold; color: #1e40af; border-top: 2px solid #1e40af; padding-top: 10px; }
-              .footer { margin-top: 50px; display: flex; justify-content: space-between; }
-              .signature { width: 200px; text-align: center; }
-              .signature-line { border-top: 1px solid #000; margin-top: 60px; padding-top: 5px; }
+              .footer { margin-top: 60px; display: flex; justify-content: space-around; }
+              .signature { width: 180px; text-align: center; }
+              .signature p { margin-bottom: 70px; font-weight: bold; }
+              .signature-line { border-top: 1px solid #000; padding-top: 5px; font-size: 12px; }
               @media print { body { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
             </style>
           </head>
           <body>
             <div class="header">
               <h1>PURCHASE ORDER</h1>
-              <p style="color: #64748b;">Document Resmi</p>
+              <h2>${po.company_name || '-'}</h2>
             </div>
             
             <div class="po-info">
@@ -310,7 +314,6 @@ export default function PurchaseOrders() {
               <div>
                 <p><strong>Supplier:</strong> ${po.supplier_name}</p>
                 <p><strong>Email:</strong> ${po.email_supplier || po.supplier_data?.email || '-'}</p>
-                <p><strong>Ditujukan untuk:</strong> ${po.company_name || '-'}</p>
               </div>
             </div>
             
@@ -326,7 +329,7 @@ export default function PurchaseOrders() {
                   <tr>
                     <th>No</th>
                     <th>Nama Item</th>
-                    <th>Qty</th>
+                    <th class="text-center">Qty</th>
                     <th class="text-right">Harga Satuan</th>
                     <th class="text-right">Jumlah</th>
                     ${po.jenis_pengiriman === 'partial' ? '<th>Tgl Kirim</th>' : ''}
@@ -337,7 +340,7 @@ export default function PurchaseOrders() {
                     <tr>
                       <td>${i + 1}</td>
                       <td>${item.name}</td>
-                      <td>${item.quantity}</td>
+                      <td class="text-center">${(item.quantity || 0).toLocaleString('id-ID')}</td>
                       <td class="text-right">Rp ${(item.unit_price || 0).toLocaleString('id-ID')}</td>
                       <td class="text-right">Rp ${((item.quantity || 0) * (item.unit_price || 0)).toLocaleString('id-ID')}</td>
                       ${po.jenis_pengiriman === 'partial' ? `<td>${item.delivery_date ? new Date(item.delivery_date).toLocaleDateString('id-ID') : '-'}</td>` : ''}
@@ -377,11 +380,11 @@ export default function PurchaseOrders() {
                 <div class="signature-line">${po.created_by_name}</div>
               </div>
               <div class="signature">
-                <p>Disetujui oleh:</p>
+                <p>Diketahui oleh:</p>
                 <div class="signature-line">________________</div>
               </div>
               <div class="signature">
-                <p>Diterima oleh:</p>
+                <p>Disetujui oleh:</p>
                 <div class="signature-line">________________</div>
               </div>
             </div>
