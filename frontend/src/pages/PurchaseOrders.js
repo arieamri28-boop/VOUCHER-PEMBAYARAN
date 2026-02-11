@@ -51,7 +51,7 @@ export default function PurchaseOrders() {
     alamat_pengiriman: [''],
     termin_pembayaran: 7,
     jenis_pengiriman: 'full',
-    items: [{ name: '', quantity: 1, unit_price: 0, unit_price_display: '', delivery_date: '' }],
+    items: [{ name: '', quantity: 1, quantity_display: '1', unit_price: 0, unit_price_display: '', delivery_date: '' }],
     has_ppn: false,
     ppn_percentage: 11,
     notes: ''
