@@ -835,6 +835,167 @@ async def submit_invoice(invoice_id: str, current_user: User = Depends(get_curre
     await db.invoices.update_one({"id": invoice_id}, {"$set": {"status": "submitted", "updated_at": datetime.now(timezone.utc).isoformat()}})
     return {"message": "Invoice submitted"}
 
+# Full Invoice Endpoints (same format as PO)
+@api_router.post("/invoices-full", response_model=InvoiceFull)
+async def create_invoice_full(invoice_data: InvoiceFullCreate, current_user: User = Depends(get_current_user)):
+    if current_user.role not in ["purchasing", "gudang", "admin"]:
+        raise HTTPException(status_code=403, detail="Only purchasing/gudang/admin users can create invoices")
+    
+    supplier = await db.suppliers.find_one({"id": invoice_data.supplier_id}, {"_id": 0})
+    if not supplier:
+        raise HTTPException(status_code=404, detail="Supplier not found")
+    
+    company = await db.companies.find_one({"id": invoice_data.company_id}, {"_id": 0})
+    if not company:
+        raise HTTPException(status_code=404, detail="Company not found")
+    
+    # Generate Invoice number with company abbreviation
+    company_abbr = generate_company_abbreviation(company['nama_perusahaan'])
+    company_inv_count = await db.invoices_full.count_documents({"company_id": invoice_data.company_id})
+    invoice_number = f"INV-{company_abbr}-{company_inv_count + 1:05d}"
+    
+    subtotal = sum(item.get('quantity', 0) * item.get('unit_price', 0) for item in invoice_data.items)
+    ppn_amount = 0
+    if invoice_data.has_ppn:
+        ppn_amount = subtotal * (invoice_data.ppn_percentage / 100)
+    total_amount = subtotal + ppn_amount
+    
+    invoice = InvoiceFull(
+        invoice_number=invoice_number,
+        supplier_id=invoice_data.supplier_id,
+        supplier_name=supplier['nama_supplier'],
+        supplier_data=supplier,
+        email_supplier=invoice_data.email_supplier or supplier.get('email', ''),
+        nomor_wa_supplier=invoice_data.nomor_wa_supplier or supplier.get('nomor_wa', ''),
+        company_id=invoice_data.company_id,
+        company_name=company['nama_perusahaan'],
+        company_data=company,
+        alamat_pengiriman=invoice_data.alamat_pengiriman,
+        termin_pembayaran=invoice_data.termin_pembayaran,
+        jenis_pengiriman=invoice_data.jenis_pengiriman,
+        items=invoice_data.items,
+        subtotal=subtotal,
+        has_ppn=invoice_data.has_ppn,
+        ppn_percentage=invoice_data.ppn_percentage,
+        ppn_amount=ppn_amount,
+        total_amount=total_amount,
+        created_by=current_user.id,
+        created_by_name=current_user.name,
+        notes=invoice_data.notes
+    )
+    doc = invoice.model_dump()
+    doc['invoice_date'] = doc['invoice_date'].isoformat()
+    doc['created_at'] = doc['created_at'].isoformat()
+    doc['updated_at'] = doc['updated_at'].isoformat()
+    await db.invoices_full.insert_one(doc)
+    return invoice
+
+@api_router.get("/invoices-full", response_model=List[InvoiceFull])
+async def get_invoices_full(current_user: User = Depends(get_current_user)):
+    query = {}
+    if current_user.role == "purchasing":
+        query = {"created_by": current_user.id}
+    invoices = await db.invoices_full.find(query, {"_id": 0}).to_list(1000)
+    for inv in invoices:
+        if isinstance(inv.get('invoice_date'), str):
+            inv['invoice_date'] = datetime.fromisoformat(inv['invoice_date'])
+        if isinstance(inv.get('created_at'), str):
+            inv['created_at'] = datetime.fromisoformat(inv['created_at'])
+        if isinstance(inv.get('updated_at'), str):
+            inv['updated_at'] = datetime.fromisoformat(inv['updated_at'])
+    return invoices
+
+@api_router.get("/invoices-full/{invoice_id}", response_model=InvoiceFull)
+async def get_invoice_full(invoice_id: str, current_user: User = Depends(get_current_user)):
+    invoice = await db.invoices_full.find_one({"id": invoice_id}, {"_id": 0})
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    if isinstance(invoice.get('invoice_date'), str):
+        invoice['invoice_date'] = datetime.fromisoformat(invoice['invoice_date'])
+    if isinstance(invoice.get('created_at'), str):
+        invoice['created_at'] = datetime.fromisoformat(invoice['created_at'])
+    if isinstance(invoice.get('updated_at'), str):
+        invoice['updated_at'] = datetime.fromisoformat(invoice['updated_at'])
+    return InvoiceFull(**invoice)
+
+@api_router.put("/invoices-full/{invoice_id}", response_model=InvoiceFull)
+async def update_invoice_full(invoice_id: str, invoice_data: InvoiceFullUpdate, current_user: User = Depends(get_current_user)):
+    if current_user.role not in ["purchasing", "gudang", "admin"]:
+        raise HTTPException(status_code=403, detail="Only purchasing/gudang/admin users can edit invoices")
+    
+    invoice = await db.invoices_full.find_one({"id": invoice_id}, {"_id": 0})
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    
+    if invoice['status'] != 'draft':
+        raise HTTPException(status_code=400, detail="Only draft invoices can be edited")
+    
+    update_data = {}
+    
+    if invoice_data.supplier_id:
+        supplier = await db.suppliers.find_one({"id": invoice_data.supplier_id}, {"_id": 0})
+        if not supplier:
+            raise HTTPException(status_code=404, detail="Supplier not found")
+        update_data['supplier_id'] = invoice_data.supplier_id
+        update_data['supplier_name'] = supplier['nama_supplier']
+        update_data['supplier_data'] = supplier
+    
+    if invoice_data.company_id:
+        company = await db.companies.find_one({"id": invoice_data.company_id}, {"_id": 0})
+        if not company:
+            raise HTTPException(status_code=404, detail="Company not found")
+        update_data['company_id'] = invoice_data.company_id
+        update_data['company_name'] = company['nama_perusahaan']
+        update_data['company_data'] = company
+    
+    if invoice_data.email_supplier is not None:
+        update_data['email_supplier'] = invoice_data.email_supplier
+    if invoice_data.nomor_wa_supplier is not None:
+        update_data['nomor_wa_supplier'] = invoice_data.nomor_wa_supplier
+    if invoice_data.alamat_pengiriman is not None:
+        update_data['alamat_pengiriman'] = invoice_data.alamat_pengiriman
+    if invoice_data.termin_pembayaran is not None:
+        update_data['termin_pembayaran'] = invoice_data.termin_pembayaran
+    if invoice_data.jenis_pengiriman is not None:
+        update_data['jenis_pengiriman'] = invoice_data.jenis_pengiriman
+    if invoice_data.notes is not None:
+        update_data['notes'] = invoice_data.notes
+    if invoice_data.has_ppn is not None:
+        update_data['has_ppn'] = invoice_data.has_ppn
+    if invoice_data.ppn_percentage is not None:
+        update_data['ppn_percentage'] = invoice_data.ppn_percentage
+    
+    if invoice_data.items is not None:
+        update_data['items'] = invoice_data.items
+        subtotal = sum(item.get('quantity', 0) * item.get('unit_price', 0) for item in invoice_data.items)
+        update_data['subtotal'] = subtotal
+        has_ppn = invoice_data.has_ppn if invoice_data.has_ppn is not None else invoice.get('has_ppn', False)
+        ppn_pct = invoice_data.ppn_percentage if invoice_data.ppn_percentage is not None else invoice.get('ppn_percentage', 0)
+        ppn_amount = subtotal * (ppn_pct / 100) if has_ppn else 0
+        update_data['ppn_amount'] = ppn_amount
+        update_data['total_amount'] = subtotal + ppn_amount
+    
+    update_data['updated_at'] = datetime.now(timezone.utc).isoformat()
+    
+    await db.invoices_full.update_one({"id": invoice_id}, {"$set": update_data})
+    
+    updated_inv = await db.invoices_full.find_one({"id": invoice_id}, {"_id": 0})
+    if isinstance(updated_inv.get('invoice_date'), str):
+        updated_inv['invoice_date'] = datetime.fromisoformat(updated_inv['invoice_date'])
+    if isinstance(updated_inv.get('created_at'), str):
+        updated_inv['created_at'] = datetime.fromisoformat(updated_inv['created_at'])
+    if isinstance(updated_inv.get('updated_at'), str):
+        updated_inv['updated_at'] = datetime.fromisoformat(updated_inv['updated_at'])
+    return InvoiceFull(**updated_inv)
+
+@api_router.patch("/invoices-full/{invoice_id}/submit")
+async def submit_invoice_full(invoice_id: str, current_user: User = Depends(get_current_user)):
+    invoice = await db.invoices_full.find_one({"id": invoice_id}, {"_id": 0})
+    if not invoice or invoice['created_by'] != current_user.id:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    await db.invoices_full.update_one({"id": invoice_id}, {"$set": {"status": "submitted", "updated_at": datetime.now(timezone.utc).isoformat()}})
+    return {"message": "Invoice submitted"}
+
 @api_router.post("/payment-requests", response_model=PaymentRequest)
 async def create_payment_request(request_data: PaymentRequestCreate, current_user: User = Depends(get_current_user), background_tasks: BackgroundTasks = None):
     if current_user.role not in ["account_payable", "internal"]:
