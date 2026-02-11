@@ -263,141 +263,143 @@ export default function PurchaseOrders() {
   };
 
   const handlePrint = (po) => {
-    setSelectedPO(po);
+    // Direct print without checking for print-content element
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('Popup diblokir. Mohon izinkan popup untuk print PDF.');
+      return;
+    }
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>${po.po_number}</title>
+        <style>
+          body { font-family: Arial, sans-serif; padding: 20px; text-transform: uppercase; }
+          .header { text-align: center; margin-bottom: 30px; border-bottom: 3px solid #1e40af; padding-bottom: 20px; }
+          .header h1 { margin: 0; color: #1e40af; font-size: 28px; }
+          .header h2 { margin: 10px 0 0 0; color: #334155; font-size: 22px; font-weight: bold; }
+          .po-info { display: flex; justify-content: space-between; margin-bottom: 20px; }
+          .po-info div { width: 48%; }
+          .po-info p { margin: 5px 0; }
+          .section { margin-bottom: 20px; }
+          .section-title { font-weight: bold; background: #f1f5f9; padding: 8px; margin-bottom: 10px; }
+          table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+          th, td { border: 1px solid #e2e8f0; padding: 10px; text-align: left; }
+          th { background: #f1f5f9; }
+          .text-right { text-align: right; }
+          .text-center { text-align: center; }
+          .total-section { background: #eff6ff; padding: 15px; border-radius: 8px; }
+          .total-row { display: flex; justify-content: space-between; margin-bottom: 5px; }
+          .total-final { font-size: 18px; font-weight: bold; color: #1e40af; border-top: 2px solid #1e40af; padding-top: 10px; }
+          .footer { margin-top: 60px; display: flex; justify-content: space-around; }
+          .signature { width: 180px; text-align: center; }
+          .signature p { margin-bottom: 70px; font-weight: bold; }
+          .signature-line { border-top: 1px solid #000; padding-top: 5px; font-size: 12px; }
+          .lowercase { text-transform: lowercase; }
+          .normal-case { text-transform: none; }
+          @media print { body { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <h1>PURCHASE ORDER</h1>
+          <h2>${(po.company_name || '-').toUpperCase()}</h2>
+        </div>
+        
+        <div class="po-info">
+          <div>
+            <p><strong>NO. PO:</strong> ${po.po_number}</p>
+            <p><strong>TANGGAL:</strong> ${new Date(po.po_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase()}</p>
+            <p><strong>TERMIN:</strong> ${po.termin_pembayaran || '-'} HARI</p>
+            <p><strong>JENIS PENGIRIMAN:</strong> ${po.jenis_pengiriman === 'full' ? 'FULL (SEKALIGUS)' : 'PARTIAL (BERTAHAP)'}</p>
+          </div>
+          <div>
+            <p><strong>SUPPLIER:</strong> ${(po.supplier_name || '').toUpperCase()}</p>
+            <p><strong>EMAIL:</strong> <span class="lowercase">${po.email_supplier || po.supplier_data?.email || '-'}</span></p>
+            <p><strong>NO. WA:</strong> ${po.nomor_wa_supplier || po.supplier_data?.nomor_wa || '-'}</p>
+          </div>
+        </div>
+        
+        <div class="section">
+          <div class="section-title">ALAMAT PENGIRIMAN</div>
+          ${(po.alamat_pengiriman || []).map((addr, i) => `<p>${i + 1}. ${addr.toUpperCase()}</p>`).join('')}
+        </div>
+        
+        <div class="section">
+          <div class="section-title">DAFTAR ITEMS</div>
+          <table>
+            <thead>
+              <tr>
+                <th>NO</th>
+                <th>NAMA ITEM</th>
+                <th class="text-center">QTY</th>
+                <th class="text-right">HARGA SATUAN</th>
+                <th class="text-right">JUMLAH</th>
+                ${po.jenis_pengiriman === 'partial' ? '<th>TGL KIRIM</th>' : ''}
+              </tr>
+            </thead>
+            <tbody>
+              ${(po.items || []).map((item, i) => `
+                <tr>
+                  <td>${i + 1}</td>
+                  <td>${(item.name || '').toUpperCase()}</td>
+                  <td class="text-center normal-case">${(item.quantity || 0).toLocaleString('id-ID')}</td>
+                  <td class="text-right normal-case">Rp ${(item.unit_price || 0).toLocaleString('id-ID')}</td>
+                  <td class="text-right normal-case">Rp ${((item.quantity || 0) * (item.unit_price || 0)).toLocaleString('id-ID')}</td>
+                  ${po.jenis_pengiriman === 'partial' ? `<td>${item.delivery_date ? new Date(item.delivery_date).toLocaleDateString('id-ID') : '-'}</td>` : ''}
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+        
+        <div class="total-section">
+          <div class="total-row">
+            <span>SUBTOTAL</span>
+            <span class="normal-case">Rp ${(po.subtotal || po.total_amount).toLocaleString('id-ID')}</span>
+          </div>
+          ${po.has_ppn ? `
+            <div class="total-row">
+              <span>PPN (${po.ppn_percentage}%)</span>
+              <span class="normal-case">Rp ${(po.ppn_amount || 0).toLocaleString('id-ID')}</span>
+            </div>
+          ` : ''}
+          <div class="total-row total-final">
+            <span>TOTAL PO</span>
+            <span class="normal-case">Rp ${(po.total_amount || 0).toLocaleString('id-ID')}</span>
+          </div>
+        </div>
+        
+        ${po.notes ? `
+          <div class="section">
+            <div class="section-title">CATATAN</div>
+            <p>${po.notes.toUpperCase()}</p>
+          </div>
+        ` : ''}
+        
+        <div class="footer">
+          <div class="signature">
+            <p>DIBUAT OLEH:</p>
+            <div class="signature-line">${(po.created_by_name || '').toUpperCase()}</div>
+          </div>
+          <div class="signature">
+            <p>DIKETAHUI OLEH:</p>
+            <div class="signature-line">________________</div>
+          </div>
+          <div class="signature">
+            <p>DISETUJUI OLEH:</p>
+            <div class="signature-line">________________</div>
+          </div>
+        </div>
+      </body>
+      </html>
+    `);
+    printWindow.document.close();
+    printWindow.focus();
     setTimeout(() => {
-      const printContent = document.getElementById('print-content');
-      if (printContent) {
-        const printWindow = window.open('', '_blank');
-        printWindow.document.write(`
-          <!DOCTYPE html>
-          <html>
-          <head>
-            <title>${po.po_number}</title>
-            <style>
-              body { font-family: Arial, sans-serif; padding: 20px; }
-              .header { text-align: center; margin-bottom: 30px; border-bottom: 3px solid #1e40af; padding-bottom: 20px; }
-              .header h1 { margin: 0; color: #1e40af; font-size: 28px; }
-              .header h2 { margin: 10px 0 0 0; color: #334155; font-size: 22px; font-weight: bold; }
-              .po-info { display: flex; justify-content: space-between; margin-bottom: 20px; }
-              .po-info div { width: 48%; }
-              .po-info p { margin: 5px 0; }
-              .section { margin-bottom: 20px; }
-              .section-title { font-weight: bold; background: #f1f5f9; padding: 8px; margin-bottom: 10px; }
-              table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
-              th, td { border: 1px solid #e2e8f0; padding: 10px; text-align: left; }
-              th { background: #f1f5f9; }
-              .text-right { text-align: right; }
-              .text-center { text-align: center; }
-              .total-section { background: #eff6ff; padding: 15px; border-radius: 8px; }
-              .total-row { display: flex; justify-content: space-between; margin-bottom: 5px; }
-              .total-final { font-size: 18px; font-weight: bold; color: #1e40af; border-top: 2px solid #1e40af; padding-top: 10px; }
-              .footer { margin-top: 60px; display: flex; justify-content: space-around; }
-              .signature { width: 180px; text-align: center; }
-              .signature p { margin-bottom: 70px; font-weight: bold; }
-              .signature-line { border-top: 1px solid #000; padding-top: 5px; font-size: 12px; }
-              @media print { body { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
-            </style>
-          </head>
-          <body>
-            <div class="header">
-              <h1>PURCHASE ORDER</h1>
-              <h2>${po.company_name || '-'}</h2>
-            </div>
-            
-            <div class="po-info">
-              <div>
-                <p><strong>No. PO:</strong> ${po.po_number}</p>
-                <p><strong>Tanggal:</strong> ${new Date(po.po_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
-                <p><strong>Termin:</strong> ${po.termin_pembayaran || '-'} Hari</p>
-                <p><strong>Jenis Pengiriman:</strong> ${po.jenis_pengiriman === 'full' ? 'Full (Sekaligus)' : 'Partial (Bertahap)'}</p>
-              </div>
-              <div>
-                <p><strong>Supplier:</strong> ${po.supplier_name}</p>
-                <p><strong>Email:</strong> ${po.email_supplier || po.supplier_data?.email || '-'}</p>
-              </div>
-            </div>
-            
-            <div class="section">
-              <div class="section-title">Alamat Pengiriman</div>
-              ${(po.alamat_pengiriman || []).map((addr, i) => `<p>${i + 1}. ${addr}</p>`).join('')}
-            </div>
-            
-            <div class="section">
-              <div class="section-title">Daftar Items</div>
-              <table>
-                <thead>
-                  <tr>
-                    <th>No</th>
-                    <th>Nama Item</th>
-                    <th class="text-center">Qty</th>
-                    <th class="text-right">Harga Satuan</th>
-                    <th class="text-right">Jumlah</th>
-                    ${po.jenis_pengiriman === 'partial' ? '<th>Tgl Kirim</th>' : ''}
-                  </tr>
-                </thead>
-                <tbody>
-                  ${(po.items || []).map((item, i) => `
-                    <tr>
-                      <td>${i + 1}</td>
-                      <td>${item.name}</td>
-                      <td class="text-center">${(item.quantity || 0).toLocaleString('id-ID')}</td>
-                      <td class="text-right">Rp ${(item.unit_price || 0).toLocaleString('id-ID')}</td>
-                      <td class="text-right">Rp ${((item.quantity || 0) * (item.unit_price || 0)).toLocaleString('id-ID')}</td>
-                      ${po.jenis_pengiriman === 'partial' ? `<td>${item.delivery_date ? new Date(item.delivery_date).toLocaleDateString('id-ID') : '-'}</td>` : ''}
-                    </tr>
-                  `).join('')}
-                </tbody>
-              </table>
-            </div>
-            
-            <div class="total-section">
-              <div class="total-row">
-                <span>Subtotal</span>
-                <span>Rp ${(po.subtotal || po.total_amount).toLocaleString('id-ID')}</span>
-              </div>
-              ${po.has_ppn ? `
-                <div class="total-row">
-                  <span>PPn (${po.ppn_percentage}%)</span>
-                  <span>Rp ${(po.ppn_amount || 0).toLocaleString('id-ID')}</span>
-                </div>
-              ` : ''}
-              <div class="total-row total-final">
-                <span>TOTAL PO</span>
-                <span>Rp ${(po.total_amount || 0).toLocaleString('id-ID')}</span>
-              </div>
-            </div>
-            
-            ${po.notes ? `
-              <div class="section">
-                <div class="section-title">Catatan</div>
-                <p>${po.notes}</p>
-              </div>
-            ` : ''}
-            
-            <div class="footer">
-              <div class="signature">
-                <p>Dibuat oleh:</p>
-                <div class="signature-line">${po.created_by_name}</div>
-              </div>
-              <div class="signature">
-                <p>Diketahui oleh:</p>
-                <div class="signature-line">________________</div>
-              </div>
-              <div class="signature">
-                <p>Disetujui oleh:</p>
-                <div class="signature-line">________________</div>
-              </div>
-            </div>
-          </body>
-          </html>
-        `);
-        printWindow.document.close();
-        printWindow.focus();
-        setTimeout(() => {
-          printWindow.print();
-        }, 250);
-      }
-    }, 100);
+      printWindow.print();
+    }, 250);
   };
 
   // Calculations
