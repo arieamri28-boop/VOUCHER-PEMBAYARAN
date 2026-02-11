@@ -670,6 +670,52 @@ async def submit_purchase_order(po_id: str, current_user: User = Depends(get_cur
     await db.purchase_orders.update_one({"id": po_id}, {"$set": {"status": "submitted", "updated_at": datetime.now(timezone.utc).isoformat()}})
     return {"message": "Purchase order submitted"}
 
+@api_router.patch("/purchase-orders/{po_id}/confirm")
+async def confirm_purchase_order(po_id: str, confirmation: POConfirmation, current_user: User = Depends(get_current_user)):
+    if current_user.role not in ["gudang", "admin"]:
+        raise HTTPException(status_code=403, detail="Only gudang/admin users can confirm POs")
+    
+    po = await db.purchase_orders.find_one({"id": po_id}, {"_id": 0})
+    if not po:
+        raise HTTPException(status_code=404, detail="Purchase order not found")
+    
+    if po['status'] != 'submitted':
+        raise HTTPException(status_code=400, detail="Only submitted POs can be confirmed")
+    
+    update_data = {
+        "status": confirmation.status,
+        "tanggal_terima": confirmation.tanggal_terima,
+        "confirmed_by": current_user.id,
+        "confirmed_by_name": current_user.name,
+        "confirmed_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    if confirmation.status == "diterima_adj":
+        if confirmation.alasan_tidak_sesuai:
+            update_data["alasan_tidak_sesuai"] = confirmation.alasan_tidak_sesuai
+        if confirmation.items:
+            update_data["items"] = confirmation.items
+            # Recalculate totals
+            subtotal = sum(item.get('quantity', 0) * item.get('unit_price', 0) for item in confirmation.items)
+            update_data["subtotal"] = subtotal
+            has_ppn = po.get('has_ppn', False)
+            ppn_pct = po.get('ppn_percentage', 0)
+            ppn_amount = subtotal * (ppn_pct / 100) if has_ppn else 0
+            update_data["ppn_amount"] = ppn_amount
+            update_data["total_amount"] = subtotal + ppn_amount
+    
+    await db.purchase_orders.update_one({"id": po_id}, {"$set": update_data})
+    
+    updated_po = await db.purchase_orders.find_one({"id": po_id}, {"_id": 0})
+    if isinstance(updated_po.get('po_date'), str):
+        updated_po['po_date'] = datetime.fromisoformat(updated_po['po_date'])
+    if isinstance(updated_po.get('created_at'), str):
+        updated_po['created_at'] = datetime.fromisoformat(updated_po['created_at'])
+    if isinstance(updated_po.get('updated_at'), str):
+        updated_po['updated_at'] = datetime.fromisoformat(updated_po['updated_at'])
+    return PurchaseOrder(**updated_po)
+
 @api_router.post("/invoices", response_model=Invoice)
 async def create_invoice(invoice_data: InvoiceCreate, current_user: User = Depends(get_current_user)):
     if current_user.role != "gudang":
