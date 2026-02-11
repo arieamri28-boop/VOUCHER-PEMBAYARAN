@@ -1,4 +1,4 @@
-import { Clock, CheckCircle, XCircle, Loader2, Ban, FileText, Package, PackageCheck, PackageX } from 'lucide-react';
+import { Clock, CheckCircle, XCircle, Loader2, Ban, FileText, Package, PackageCheck, PackageX, PackageMinus } from 'lucide-react';
 
 const statusConfig = {
   draft: {
@@ -41,6 +41,11 @@ const statusConfig = {
     label: 'Diterima (Adj)',
     className: 'bg-yellow-50 text-yellow-700 border-yellow-200',
     icon: Package
+  },
+  diterima_partial: {
+    label: 'Diterima Partial',
+    className: 'bg-orange-50 text-orange-700 border-orange-200',
+    icon: PackageMinus
   },
   reject: {
     label: 'Reject',
