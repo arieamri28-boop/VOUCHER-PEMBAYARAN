@@ -956,8 +956,7 @@ async def submit_po_to_ap(po_id: str, submit_data: POPartialSubmit, current_user
     ppn_amount = subtotal * (ppn_pct / 100) if has_ppn else 0
     total_amount = subtotal + ppn_amount
     
-    # Create invoice
-    from models import InvoiceFull
+    # Create invoice (InvoiceFull model is already defined in this file)
     invoice = {
         "id": str(uuid.uuid4()),
         "invoice_number": invoice_number,
