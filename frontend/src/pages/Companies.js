@@ -30,9 +30,22 @@ export default function Companys() {
     nomor_rekening: '',
     nama_pemilik_rekening: '',
     email: '',
+    nomor_wa: '',
     nomor_kontak_person: '',
     nama_kontak_person: ''
   });
+
+  // Helper function to update form data with uppercase (except email)
+  const updateFormField = (field, value) => {
+    if (field === 'email') {
+      setFormData({ ...formData, [field]: value.toLowerCase() });
+    } else if (field === 'nomor_rekening' || field === 'nomor_kontak_person' || field === 'nomor_wa' || field === 'nomor_npwp') {
+      // Keep numbers as-is
+      setFormData({ ...formData, [field]: value });
+    } else {
+      setFormData({ ...formData, [field]: value.toUpperCase() });
+    }
+  };
 
   useEffect(() => {
     fetchCompanys();
