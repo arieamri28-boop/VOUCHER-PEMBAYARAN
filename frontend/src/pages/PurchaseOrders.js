@@ -236,11 +236,13 @@ export default function PurchaseOrders() {
       supplier_id: po.supplier_id || '',
       company_id: po.company_id || '',
       email_supplier: po.email_supplier || po.supplier_data?.email || '',
+      nomor_wa_supplier: po.nomor_wa_supplier || po.supplier_data?.nomor_wa || '',
       alamat_pengiriman: po.alamat_pengiriman || [''],
       termin_pembayaran: po.termin_pembayaran || 7,
       jenis_pengiriman: po.jenis_pengiriman || 'full',
       items: (po.items || []).map(item => ({
         name: item.name || '',
+        satuan: item.satuan || 'pcs',
         quantity: item.quantity || 1,
         quantity_display: formatNumber(item.quantity || 1),
         unit_price: item.unit_price || 0,
