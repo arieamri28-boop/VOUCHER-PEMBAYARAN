@@ -323,7 +323,8 @@ export default function PurchaseOrders() {
   };
 
   const handleConfirmPO = async () => {
-    if (!tanggalTerima) {
+    // Only require tanggalTerima for non-reject confirmations
+    if (confirmType !== 'reject' && !tanggalTerima) {
       toast.error('Pilih tanggal terima barang');
       return;
     }
@@ -331,7 +332,7 @@ export default function PurchaseOrders() {
     try {
       const confirmData = {
         status: confirmType,
-        tanggal_terima: format(tanggalTerima, 'yyyy-MM-dd')
+        tanggal_terima: confirmType === 'reject' ? new Date().toISOString().split('T')[0] : format(tanggalTerima, 'yyyy-MM-dd')
       };
       
       if (confirmType === 'diterima_adj') {
