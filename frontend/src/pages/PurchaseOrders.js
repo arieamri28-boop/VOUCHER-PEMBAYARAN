@@ -463,6 +463,18 @@ export default function PurchaseOrders() {
         </div>
       </div>
 
+      {/* WhatsApp Number */}
+      <div className="space-y-2">
+        <Label>Nomor WhatsApp Supplier</Label>
+        <Input
+          type="tel"
+          value={formData.nomor_wa_supplier}
+          onChange={(e) => setFormData({ ...formData, nomor_wa_supplier: e.target.value.replace(/[^0-9]/g, '') })}
+          placeholder="6281234567890"
+        />
+        <p className="text-xs text-slate-500">Format: 62 + nomor (untuk kirim pesan WA nantinya)</p>
+      </div>
+
       {/* Company (Ditujukan untuk) Selection */}
       <div className="space-y-2">
         <Label>Ditujukan untuk (Perusahaan) *</Label>
