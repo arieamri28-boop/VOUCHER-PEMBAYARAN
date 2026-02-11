@@ -55,10 +55,12 @@ export default function Suppliers() {
       console.log('Fetching banks from:', `${API_URL}/banks`);
       const response = await axios.get(`${API_URL}/banks`);
       console.log('Banks received:', response.data.length);
+      console.log('First bank:', response.data[0]);
       setBanks(response.data);
+      toast.success(`${response.data.length} banks berhasil dimuat`);
     } catch (error) {
       console.error('Failed to fetch banks:', error);
-      toast.error('Gagal memuat data bank');
+      toast.error('Gagal memuat data bank. Pastikan koneksi internet stabil.');
     }
   };
 
