@@ -454,7 +454,7 @@ export default function PurchaseOrders() {
         <div className="space-y-2">
           <Label>Tanggal PO</Label>
           <div className="flex items-center gap-2 px-3 py-2 border rounded-md bg-slate-50">
-            <Calendar className="h-4 w-4 text-slate-500" />
+            <CalendarIcon className="h-4 w-4 text-slate-500" />
             <span className="text-sm">{new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
           </div>
           <p className="text-xs text-slate-500">Otomatis terisi tanggal hari ini</p>
