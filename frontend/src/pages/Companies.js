@@ -13,9 +13,9 @@ import { toast } from 'sonner';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL + '/api';
 
-export default function Companies() {
+export default function Companys() {
   const { user } = useAuth();
-  const [companies, setCompanies] = useState([]);
+  const [companys, setCompanys] = useState([]);
   const [banks, setBanks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
@@ -23,7 +23,7 @@ export default function Companies() {
   const [showDetail, setShowDetail] = useState(false);
   const [selectedCompany, setSelectedCompany] = useState(null);
   const [formData, setFormData] = useState({
-    nama_perusahaan: '',
+    nama_company: '',
     alamat_lengkap: '',
     nomor_npwp: '',
     nama_bank: '',
@@ -35,16 +35,16 @@ export default function Companies() {
   });
 
   useEffect(() => {
-    fetchCompanies();
+    fetchCompanys();
     fetchBanks();
   }, []);
 
-  const fetchCompanies = async () => {
+  const fetchCompanys = async () => {
     try {
-      const response = await axios.get(`${API_URL}/companies`);
-      setCompanies(response.data);
+      const response = await axios.get(`${API_URL}/companys`);
+      setCompanys(response.data);
     } catch (error) {
-      console.error('Failed to fetch companies:', error);
+      console.error('Failed to fetch companys:', error);
       // Don't show error toast if it's just empty data
     } finally {
       setLoading(false);
@@ -64,11 +64,11 @@ export default function Companies() {
   const handleCreate = async (e) => {
     e.preventDefault();
     try {
-      await axios.post(`${API_URL}/companies`, formData);
+      await axios.post(`${API_URL}/companys`, formData);
       toast.success('Company berhasil ditambahkan!');
       setShowCreate(false);
       resetForm();
-      fetchCompanies();
+      fetchCompanys();
     } catch (error) {
       toast.error(error.response?.data?.detail || 'Gagal menambahkan company');
     }
@@ -77,11 +77,11 @@ export default function Companies() {
   const handleEdit = async (e) => {
     e.preventDefault();
     try {
-      await axios.put(`${API_URL}/companies/${selectedCompany.id}`, formData);
+      await axios.put(`${API_URL}/companys/${selectedCompany.id}`, formData);
       toast.success('Company berhasil diupdate!');
       setShowEdit(false);
       resetForm();
-      fetchCompanies();
+      fetchCompanys();
     } catch (error) {
       toast.error('Gagal update company');
     }
@@ -90,9 +90,9 @@ export default function Companies() {
   const handleDelete = async (companyId) => {
     if (!window.confirm('Yakin ingin menghapus company ini?')) return;
     try {
-      await axios.delete(`${API_URL}/companies/${companyId}`);
+      await axios.delete(`${API_URL}/companys/${companyId}`);
       toast.success('Company berhasil dihapus!');
-      fetchCompanies();
+      fetchCompanys();
     } catch (error) {
       toast.error('Gagal menghapus company');
     }
@@ -100,7 +100,7 @@ export default function Companies() {
 
   const resetForm = () => {
     setFormData({
-      nama_perusahaan: '',
+      nama_company: '',
       alamat_lengkap: '',
       nomor_npwp: '',
       nama_bank: '',
@@ -115,7 +115,7 @@ export default function Companies() {
   const openEdit = (company) => {
     setSelectedCompany(company);
     setFormData({
-      nama_perusahaan: company.nama_perusahaan,
+      nama_company: company.nama_company,
       alamat_lengkap: company.alamat_lengkap,
       nomor_npwp: company.nomor_npwp,
       nama_bank: company.nama_bank || '',
@@ -127,119 +127,6 @@ export default function Companies() {
     });
     setShowEdit(true);
   };
-
-  const FormFields = ({ idPrefix = '' }) => (
-    <>
-      <div className="grid grid-cols-2 gap-4">
-        <div className="space-y-2">
-          <Label htmlFor={`${idPrefix}nama_perusahaan`}>Nama Company *</Label>
-          <Input
-            id={`${idPrefix}nama_perusahaan`}
-            value={formData.nama_perusahaan}
-            onChange={(e) => setFormData({ ...formData, nama_perusahaan: e.target.value })}
-            required
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor={`${idPrefix}email`}>Email *</Label>
-          <Input
-            id={`${idPrefix}email`}
-            type="email"
-            value={formData.email}
-            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-            required
-          />
-        </div>
-      </div>
-
-      <div className="space-y-2">
-        <Label htmlFor={`${idPrefix}alamat`}>Alamat Lengkap *</Label>
-        <textarea
-          id={`${idPrefix}alamat`}
-          className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-          value={formData.alamat_lengkap}
-          onChange={(e) => setFormData({ ...formData, alamat_lengkap: e.target.value })}
-          required
-        />
-      </div>
-
-      <div className="grid grid-cols-2 gap-4">
-        <div className="space-y-2">
-          <Label htmlFor={`${idPrefix}npwp`}>Nomor NPWP *</Label>
-          <Input
-            id={`${idPrefix}npwp`}
-            value={formData.nomor_npwp}
-            onChange={(e) => setFormData({ ...formData, nomor_npwp: e.target.value })}
-            required
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor={`${idPrefix}bank`}>Nama Bank *</Label>
-          <select
-            id={`${idPrefix}bank`}
-            className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-            value={formData.nama_bank}
-            onChange={(e) => setFormData({ ...formData, nama_bank: e.target.value })}
-            required
-          >
-            <option value="">-- Pilih Bank --</option>
-            {banks.map(bank => (
-              <option key={bank.kode_transfer || bank.kode} value={bank.nama_bank}>{bank.nama_bank}</option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-4">
-        <div className="space-y-2">
-          <Label htmlFor={`${idPrefix}rekening`}>Nomor Rekening *</Label>
-          <Input
-            id={`${idPrefix}rekening`}
-            value={formData.nomor_rekening}
-            onChange={(e) => setFormData({ ...formData, nomor_rekening: e.target.value })}
-            required
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor={`${idPrefix}pemilik`}>Nama Pemilik Rekening *</Label>
-          <Input
-            id={`${idPrefix}pemilik`}
-            value={formData.nama_pemilik_rekening}
-            onChange={(e) => setFormData({ ...formData, nama_pemilik_rekening: e.target.value })}
-            required
-          />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-4">
-        <div className="space-y-2">
-          <Label htmlFor={`${idPrefix}nomor_kontak`}>Nomor Kontak Person * (10-13 digit)</Label>
-          <Input
-            id={`${idPrefix}nomor_kontak`}
-            type="tel"
-            pattern="[0-9]{10,13}"
-            maxLength="13"
-            value={formData.nomor_kontak_person}
-            onChange={(e) => setFormData({ ...formData, nomor_kontak_person: e.target.value.replace(/[^0-9]/g, '') })}
-            placeholder="08123456789"
-            required
-          />
-          <p className="text-xs text-slate-500">Min 10 digit, Max 13 digit</p>
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor={`${idPrefix}nama_kontak`}>Nama Kontak Person *</Label>
-          <Input
-            id={`${idPrefix}nama_kontak`}
-            type="text"
-            value={formData.nama_kontak_person}
-            onChange={(e) => setFormData({ ...formData, nama_kontak_person: e.target.value })}
-            placeholder="John Doe"
-            required
-          />
-        </div>
-      </div>
-    </>
-  );
 
   if (loading) {
     return (
@@ -253,7 +140,7 @@ export default function Companies() {
 
   return (
     <Layout>
-      <div className="space-y-6" data-testid="companies-page">
+      <div className="space-y-6" data-testid="companys-page">
         <div className="flex items-center justify-between">
           <h1 className="text-3xl font-bold" style={{ fontFamily: 'Manrope, sans-serif' }}>Database Company</h1>
           {['purchasing', 'admin'].includes(user?.role) && (
@@ -269,7 +156,108 @@ export default function Companies() {
                   <p className="text-sm text-slate-600">Semua field wajib diisi</p>
                 </DialogHeader>
                 <form onSubmit={handleCreate} className="space-y-4">
-                  <FormFields idPrefix="create_" />
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="nama_company">Nama Company *</Label>
+                      <Input
+                        id="nama_company"
+                        value={formData.nama_company}
+                        onChange={(e) => setFormData({ ...formData, nama_company: e.target.value })}
+                        required
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="email">Email *</Label>
+                      <Input
+                        id="email"
+                        type="email"
+                        value={formData.email}
+                        onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="alamat">Alamat Lengkap *</Label>
+                    <textarea
+                      id="alamat"
+                      className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                      value={formData.alamat_lengkap}
+                      onChange={(e) => setFormData({ ...formData, alamat_lengkap: e.target.value })}
+                      required
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="npwp">Nomor NPWP *</Label>
+                      <Input
+                        id="npwp"
+                        value={formData.nomor_npwp}
+                        onChange={(e) => setFormData({ ...formData, nomor_npwp: e.target.value })}
+                        required
+                      />
+                    </div>
+                    <SearchableBankSelect
+                      banks={banks}
+                      value={formData.nama_bank}
+                      onChange={(bankName) => setFormData({ ...formData, nama_bank: bankName })}
+                      label="Nama Bank"
+                      required={true}
+                      id="bank"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="rekening">Nomor Rekening *</Label>
+                      <Input
+                        id="rekening"
+                        value={formData.nomor_rekening}
+                        onChange={(e) => setFormData({ ...formData, nomor_rekening: e.target.value })}
+                        required
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="pemilik">Nama Pemilik Rekening *</Label>
+                      <Input
+                        id="pemilik"
+                        value={formData.nama_pemilik_rekening}
+                        onChange={(e) => setFormData({ ...formData, nama_pemilik_rekening: e.target.value })}
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="nomor_kontak">Nomor Kontak Person * (10-13 digit)</Label>
+                      <Input
+                        id="nomor_kontak"
+                        type="tel"
+                        pattern="[0-9]{10,13}"
+                        maxLength="13"
+                        value={formData.nomor_kontak_person}
+                        onChange={(e) => setFormData({ ...formData, nomor_kontak_person: e.target.value.replace(/[^0-9]/g, '') })}
+                        placeholder="08123456789"
+                        required
+                      />
+                      <p className="text-xs text-slate-500">Min 10 digit, Max 13 digit</p>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="nama_kontak">Nama Kontak Person *</Label>
+                      <Input
+                        id="nama_kontak"
+                        type="text"
+                        value={formData.nama_kontak_person}
+                        onChange={(e) => setFormData({ ...formData, nama_kontak_person: e.target.value })}
+                        placeholder="John Doe"
+                        required
+                      />
+                    </div>
+                  </div>
+
                   <Button type="submit" className="w-full" data-testid="submit-company-button">
                     Simpan Company
                   </Button>
@@ -284,7 +272,7 @@ export default function Companies() {
             <CardTitle>Daftar Company</CardTitle>
           </CardHeader>
           <CardContent>
-            {companies.length > 0 ? (
+            {companys.length > 0 ? (
               <div className="overflow-x-auto">
                 <table className="w-full">
                   <thead>
@@ -297,9 +285,9 @@ export default function Companies() {
                     </tr>
                   </thead>
                   <tbody>
-                    {companies.map((company) => (
+                    {companys.map((company) => (
                       <tr key={company.id} className="border-b hover:bg-slate-50">
-                        <td className="px-4 py-3 font-semibold">{company.nama_perusahaan}</td>
+                        <td className="px-4 py-3 font-semibold">{company.nama_company}</td>
                         <td className="px-4 py-3">{company.email}</td>
                         <td className="px-4 py-3 text-sm">{company.nama_bank || '-'}</td>
                         <td className="px-4 py-3">{company.nama_kontak_person || '-'}</td>
@@ -346,7 +334,7 @@ export default function Companies() {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <p className="text-sm text-slate-600">Nama Company</p>
-                    <p className="font-semibold">{selectedCompany.nama_perusahaan}</p>
+                    <p className="font-semibold">{selectedCompany.nama_company}</p>
                   </div>
                   <div>
                     <p className="text-sm text-slate-600">Email</p>
@@ -393,7 +381,108 @@ export default function Companies() {
               <p className="text-sm text-slate-600">Update data company</p>
             </DialogHeader>
             <form onSubmit={handleEdit} className="space-y-4">
-              <FormFields idPrefix="edit_" />
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="edit_nama_company">Nama Company *</Label>
+                  <Input
+                    id="edit_nama_company"
+                    value={formData.nama_company}
+                    onChange={(e) => setFormData({ ...formData, nama_company: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="edit_email">Email *</Label>
+                  <Input
+                    id="edit_email"
+                    type="email"
+                    value={formData.email}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="edit_alamat">Alamat Lengkap *</Label>
+                <textarea
+                  id="edit_alamat"
+                  className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  value={formData.alamat_lengkap}
+                  onChange={(e) => setFormData({ ...formData, alamat_lengkap: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="edit_npwp">Nomor NPWP *</Label>
+                  <Input
+                    id="edit_npwp"
+                    value={formData.nomor_npwp}
+                    onChange={(e) => setFormData({ ...formData, nomor_npwp: e.target.value })}
+                    required
+                  />
+                </div>
+                <SearchableBankSelect
+                  banks={banks}
+                  value={formData.nama_bank}
+                  onChange={(bankName) => setFormData({ ...formData, nama_bank: bankName })}
+                  label="Nama Bank"
+                  required={true}
+                  id="edit_bank"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="edit_rekening">Nomor Rekening *</Label>
+                  <Input
+                    id="edit_rekening"
+                    value={formData.nomor_rekening}
+                    onChange={(e) => setFormData({ ...formData, nomor_rekening: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="edit_pemilik">Nama Pemilik Rekening *</Label>
+                  <Input
+                    id="edit_pemilik"
+                    value={formData.nama_pemilik_rekening}
+                    onChange={(e) => setFormData({ ...formData, nama_pemilik_rekening: e.target.value })}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="edit_nomor_kontak">Nomor Kontak Person * (10-13 digit)</Label>
+                  <Input
+                    id="edit_nomor_kontak"
+                    type="tel"
+                    pattern="[0-9]{10,13}"
+                    maxLength="13"
+                    value={formData.nomor_kontak_person}
+                    onChange={(e) => setFormData({ ...formData, nomor_kontak_person: e.target.value.replace(/[^0-9]/g, '') })}
+                    placeholder="08123456789"
+                    required
+                  />
+                  <p className="text-xs text-slate-500">Min 10 digit, Max 13 digit</p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="edit_nama_kontak">Nama Kontak Person *</Label>
+                  <Input
+                    id="edit_nama_kontak"
+                    type="text"
+                    value={formData.nama_kontak_person}
+                    onChange={(e) => setFormData({ ...formData, nama_kontak_person: e.target.value })}
+                    placeholder="John Doe"
+                    required
+                  />
+                </div>
+              </div>
+
               <Button type="submit" className="w-full">
                 Update Company
               </Button>
