@@ -32,7 +32,16 @@ Aplikasi multi-user billing dan payment dengan fitur Purchase Order (PO) creatio
 - [x] Companies module - full CRUD with searchable bank dropdown
 - [x] Bank data seeding from Excel file
 - [x] SearchableBankSelect custom component
-- [x] Purchase Orders module (basic form with VAT calculation)
+- [x] **Purchase Orders module - ENHANCED with all requirements:**
+  - [x] Tanggal PO - Auto-filled with creation date
+  - [x] Nomor PO - Auto-generated (PO-00001 format)
+  - [x] Supplier dropdown from Suppliers database
+  - [x] Ditujukan untuk (Company) dropdown from Companies database
+  - [x] Alamat Pengiriman - Multiple addresses support
+  - [x] Termin Pembayaran - 7, 14, 20, 30 days selection
+  - [x] Jenis Pengiriman - Full/Partial with delivery dates per item
+  - [x] PPn checkbox with percentage input (opt-in VAT)
+  - [x] Auto-calculation: Total = Subtotal + PPn
 - [x] Invoices module
 - [x] Payment Requests module
 - [x] Users management (admin only)
