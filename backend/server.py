@@ -118,12 +118,13 @@ class Company(BaseModel):
     nama_perusahaan: str
     alamat_lengkap: str
     nomor_npwp: str
-    nama_bank: str
+    nama_bank: Optional[str] = None
     nomor_rekening: str
     nama_pemilik_rekening: str
     email: EmailStr
-    nomor_kontak_person: str
-    nama_kontak_person: str
+    nomor_kontak_person: Optional[str] = None
+    nama_kontak_person: Optional[str] = None
+    kontak_person: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class CompanyCreate(BaseModel):
