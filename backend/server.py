@@ -575,6 +575,120 @@ async def get_dashboard(current_user: User = Depends(get_current_user)):
     
     return stats
 
+@api_router.get("/dashboard/enhanced")
+async def get_enhanced_dashboard(current_user: User = Depends(get_current_user)):
+    """Enhanced dashboard with detailed stats for purchasing and gudang users"""
+    
+    # Get all POs
+    if current_user.role == "purchasing":
+        pos = await db.purchase_orders.find({"created_by": current_user.id}, {"_id": 0}).to_list(1000)
+    else:
+        pos = await db.purchase_orders.find({}, {"_id": 0}).to_list(1000)
+    
+    # Get all invoices
+    invoices = await db.invoices_full.find({}, {"_id": 0}).to_list(1000)
+    
+    # Calculate PO status counts
+    status_counts = {
+        "total": len(pos),
+        "draft": len([p for p in pos if p.get('status') == 'draft']),
+        "submitted": len([p for p in pos if p.get('status') == 'submitted']),
+        "diterima": len([p for p in pos if p.get('status') == 'diterima']),
+        "diterima_adj": len([p for p in pos if p.get('status') == 'diterima_adj']),
+        "diterima_partial": len([p for p in pos if p.get('status') == 'diterima_partial']),
+        "reject": len([p for p in pos if p.get('status') == 'reject']),
+    }
+    
+    # AP related stats (based on invoice status)
+    ap_stats = {
+        "submitted_to_ap": len([i for i in invoices if i.get('status') == 'submitted']),
+        "processed": len([i for i in invoices if i.get('status') == 'approved']),
+        "paid": len([i for i in invoices if i.get('status') == 'paid']),
+    }
+    
+    # Calculate selisih (difference) for adjusted and rejected POs
+    selisih_total = 0
+    selisih_details = []
+    for po in pos:
+        if po.get('status') in ['diterima_adj', 'reject']:
+            original = po.get('original_total') or po.get('total_amount', 0)
+            received = po.get('received_total', 0) if po.get('status') == 'diterima_adj' else 0
+            diff = original - received
+            selisih_total += diff
+            selisih_details.append({
+                "po_number": po.get('po_number'),
+                "status": po.get('status'),
+                "original_total": original,
+                "received_total": received,
+                "selisih": diff
+            })
+    
+    # Monthly PO data for line chart (last 12 months)
+    from datetime import timedelta
+    monthly_data = []
+    now = datetime.now(timezone.utc)
+    for i in range(11, -1, -1):
+        month_start = (now - timedelta(days=30*i)).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        if i > 0:
+            month_end = (now - timedelta(days=30*(i-1))).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        else:
+            month_end = now + timedelta(days=1)
+        
+        month_pos = [p for p in pos if month_start.isoformat()[:7] == (p.get('po_date', '')[:7] if isinstance(p.get('po_date'), str) else p.get('po_date', now).isoformat()[:7])]
+        month_amount = sum(p.get('total_amount', 0) for p in month_pos)
+        
+        monthly_data.append({
+            "month": month_start.strftime("%b %Y"),
+            "count": len(month_pos),
+            "amount": month_amount
+        })
+    
+    # PO by Supplier (Top 10)
+    supplier_map = {}
+    for po in pos:
+        supplier_name = po.get('supplier_name', 'Unknown')
+        if supplier_name not in supplier_map:
+            supplier_map[supplier_name] = {"count": 0, "amount": 0}
+        supplier_map[supplier_name]["count"] += 1
+        supplier_map[supplier_name]["amount"] += po.get('total_amount', 0)
+    
+    po_by_supplier = sorted(
+        [{"name": k, **v} for k, v in supplier_map.items()],
+        key=lambda x: x["count"],
+        reverse=True
+    )[:10]
+    
+    # PO by Company (Top 10)
+    company_map = {}
+    for po in pos:
+        company_name = po.get('company_name', 'Unknown')
+        if company_name not in company_map:
+            company_map[company_name] = {"count": 0, "amount": 0}
+        company_map[company_name]["count"] += 1
+        company_map[company_name]["amount"] += po.get('total_amount', 0)
+    
+    po_by_company = sorted(
+        [{"name": k, **v} for k, v in company_map.items()],
+        key=lambda x: x["amount"],
+        reverse=True
+    )[:10]
+    
+    # Total amounts
+    total_po_amount = sum(p.get('total_amount', 0) for p in pos)
+    
+    return {
+        "status_counts": status_counts,
+        "ap_stats": ap_stats,
+        "selisih": {
+            "total": selisih_total,
+            "details": selisih_details
+        },
+        "monthly_data": monthly_data,
+        "po_by_supplier": po_by_supplier,
+        "po_by_company": po_by_company,
+        "total_amount": total_po_amount
+    }
+
 @api_router.post("/purchase-orders", response_model=PurchaseOrder)
 async def create_purchase_order(po_data: POCreate, current_user: User = Depends(get_current_user)):
     if current_user.role not in ["purchasing", "admin"]:
