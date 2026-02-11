@@ -240,6 +240,7 @@ export default function PurchaseOrders() {
       items: (po.items || []).map(item => ({
         name: item.name || '',
         quantity: item.quantity || 1,
+        quantity_display: formatNumber(item.quantity || 1),
         unit_price: item.unit_price || 0,
         unit_price_display: formatNumber(item.unit_price || 0),
         delivery_date: item.delivery_date || ''
