@@ -48,12 +48,15 @@ Aplikasi multi-user billing dan payment dengan fitur Purchase Order (PO) creatio
   - [x] **Edit PO** (hanya untuk status draft)
   - [x] **Email supplier field** untuk kirim PO otomatis
   - [x] **Print PDF** dengan format dokumen resmi:
-    - Header: PURCHASE ORDER + Nama Perusahaan Tujuan
+    - Header: PURCHASE ORDER + Nama Perusahaan Tujuan (UPPERCASE)
+    - Semua teks dalam HURUF KAPITAL (kecuali email dan angka)
     - Tanda tangan: Dibuat oleh, Diketahui oleh, Disetujui oleh
+    - Tombol print berfungsi di halaman list dan detail
   - [x] **Format Nomor PO dengan singkatan perusahaan**: PO-[ABBR]-[NNNNN]
     - Contoh: PO-BMU-00001 untuk BAROKAH MEKAR UTAMA
     - Nomor urut per perusahaan (bukan global)
   - [x] **Qty dengan separator ribuan** (format: 10.000)
+  - [x] **Nomor WhatsApp Supplier** - field untuk kirim pesan WA (format: 6281234567890)
 - [x] Invoices module
 - [x] Payment Requests module
 - [x] Users management (admin only)
