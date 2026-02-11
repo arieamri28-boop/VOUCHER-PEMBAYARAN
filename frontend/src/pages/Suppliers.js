@@ -200,7 +200,8 @@ export default function Suppliers() {
                       <Input
                         id="nama_supplier"
                         value={formData.nama_supplier}
-                        onChange={(e) => setFormData({ ...formData, nama_supplier: e.target.value })}
+                        onChange={(e) => updateFormField('nama_supplier', e.target.value)}
+                        style={{ textTransform: 'uppercase' }}
                         required
                       />
                     </div>
@@ -210,7 +211,8 @@ export default function Suppliers() {
                         id="email"
                         type="email"
                         value={formData.email}
-                        onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                        onChange={(e) => updateFormField('email', e.target.value)}
+                        style={{ textTransform: 'lowercase' }}
                         required
                       />
                     </div>
@@ -224,7 +226,7 @@ export default function Suppliers() {
                       pattern="[0-9]{10,15}"
                       maxLength="15"
                       value={formData.nomor_wa}
-                      onChange={(e) => setFormData({ ...formData, nomor_wa: e.target.value.replace(/[^0-9]/g, '') })}
+                      onChange={(e) => updateFormField('nomor_wa', e.target.value.replace(/[^0-9]/g, ''))}
                       placeholder="6281234567890"
                     />
                     <p className="text-xs text-slate-500">Format: 62 + nomor (contoh: 6281234567890)</p>
@@ -234,9 +236,9 @@ export default function Suppliers() {
                     <Label htmlFor="alamat">Alamat Lengkap *</Label>
                     <textarea
                       id="alamat"
-                      className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                      className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm uppercase"
                       value={formData.alamat_lengkap}
-                      onChange={(e) => setFormData({ ...formData, alamat_lengkap: e.target.value })}
+                      onChange={(e) => updateFormField('alamat_lengkap', e.target.value)}
                       required
                     />
                   </div>
@@ -247,7 +249,7 @@ export default function Suppliers() {
                       <Input
                         id="npwp"
                         value={formData.nomor_npwp}
-                        onChange={(e) => setFormData({ ...formData, nomor_npwp: e.target.value })}
+                        onChange={(e) => updateFormField('nomor_npwp', e.target.value)}
                         required
                       />
                     </div>
@@ -267,7 +269,7 @@ export default function Suppliers() {
                       <Input
                         id="rekening"
                         value={formData.nomor_rekening}
-                        onChange={(e) => setFormData({ ...formData, nomor_rekening: e.target.value })}
+                        onChange={(e) => updateFormField('nomor_rekening', e.target.value)}
                         required
                       />
                     </div>
@@ -276,7 +278,8 @@ export default function Suppliers() {
                       <Input
                         id="pemilik"
                         value={formData.nama_pemilik_rekening}
-                        onChange={(e) => setFormData({ ...formData, nama_pemilik_rekening: e.target.value })}
+                        onChange={(e) => updateFormField('nama_pemilik_rekening', e.target.value)}
+                        style={{ textTransform: 'uppercase' }}
                         required
                       />
                     </div>
@@ -291,7 +294,7 @@ export default function Suppliers() {
                         pattern="[0-9]{10,13}"
                         maxLength="13"
                         value={formData.nomor_kontak_person}
-                        onChange={(e) => setFormData({ ...formData, nomor_kontak_person: e.target.value.replace(/[^0-9]/g, '') })}
+                        onChange={(e) => updateFormField('nomor_kontak_person', e.target.value.replace(/[^0-9]/g, ''))}
                         placeholder="08123456789"
                         required
                       />
@@ -303,8 +306,9 @@ export default function Suppliers() {
                         id="nama_kontak"
                         type="text"
                         value={formData.nama_kontak_person}
-                        onChange={(e) => setFormData({ ...formData, nama_kontak_person: e.target.value })}
-                        placeholder="John Doe"
+                        onChange={(e) => updateFormField('nama_kontak_person', e.target.value)}
+                        style={{ textTransform: 'uppercase' }}
+                        placeholder="JOHN DOE"
                         required
                       />
                     </div>
