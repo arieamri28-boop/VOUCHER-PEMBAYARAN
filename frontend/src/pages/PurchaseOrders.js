@@ -544,10 +544,10 @@ export default function PurchaseOrders() {
         {formData.alamat_pengiriman.map((address, index) => (
           <div key={index} className="flex gap-2">
             <textarea
-              className="flex min-h-[60px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              className="flex min-h-[60px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm uppercase"
               value={address}
               onChange={(e) => handleAddressChange(index, e.target.value)}
-              placeholder={`Alamat pengiriman ${index + 1}`}
+              placeholder={`ALAMAT PENGIRIMAN ${index + 1}`}
               required={index === 0}
             />
             {formData.alamat_pengiriman.length > 1 && (
