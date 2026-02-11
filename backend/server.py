@@ -219,6 +219,62 @@ class InvoiceCreate(BaseModel):
     items: List[dict]
     notes: Optional[str] = None
 
+# Full Invoice model (same format as PO)
+class InvoiceFull(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    invoice_number: str
+    invoice_date: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    supplier_id: Optional[str] = None
+    supplier_name: str
+    supplier_data: Optional[dict] = None
+    email_supplier: Optional[str] = None
+    nomor_wa_supplier: Optional[str] = None
+    company_id: Optional[str] = None
+    company_name: Optional[str] = None
+    company_data: Optional[dict] = None
+    alamat_pengiriman: Optional[List[str]] = None
+    termin_pembayaran: Optional[int] = None
+    jenis_pengiriman: Optional[Literal["full", "partial"]] = None
+    items: List[dict]
+    subtotal: Optional[float] = None
+    has_ppn: bool = False
+    ppn_percentage: float = 0
+    ppn_amount: float = 0
+    total_amount: float
+    status: DocumentStatus = "draft"
+    created_by: str
+    created_by_name: str
+    notes: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class InvoiceFullCreate(BaseModel):
+    supplier_id: str
+    company_id: str
+    email_supplier: Optional[str] = None
+    nomor_wa_supplier: Optional[str] = None
+    alamat_pengiriman: List[str]
+    termin_pembayaran: int
+    jenis_pengiriman: Literal["full", "partial"]
+    items: List[dict]
+    has_ppn: bool = False
+    ppn_percentage: float = 0
+    notes: Optional[str] = None
+
+class InvoiceFullUpdate(BaseModel):
+    supplier_id: Optional[str] = None
+    company_id: Optional[str] = None
+    email_supplier: Optional[str] = None
+    nomor_wa_supplier: Optional[str] = None
+    alamat_pengiriman: Optional[List[str]] = None
+    termin_pembayaran: Optional[int] = None
+    jenis_pengiriman: Optional[Literal["full", "partial"]] = None
+    items: Optional[List[dict]] = None
+    has_ppn: Optional[bool] = None
+    ppn_percentage: Optional[float] = None
+    notes: Optional[str] = None
+
 class PaymentRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
