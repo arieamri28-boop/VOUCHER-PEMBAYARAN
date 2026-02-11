@@ -10,9 +10,13 @@ import { Label } from '../components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Checkbox } from '../components/ui/checkbox';
+import { Calendar } from '../components/ui/calendar';
+import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';
 import axios from 'axios';
-import { Plus, Eye, Send, Trash2, Calendar, RefreshCw, Pencil, Printer } from 'lucide-react';
+import { Plus, Eye, Send, Trash2, Calendar as CalendarIcon, RefreshCw, Pencil, Printer } from 'lucide-react';
 import { toast } from 'sonner';
+import { format } from 'date-fns';
+import { id } from 'date-fns/locale';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL + '/api';
 
@@ -28,6 +32,17 @@ const parseFormattedNumber = (value) => {
   const cleaned = value.toString().replace(/\./g, '');
   const num = parseInt(cleaned, 10);
   return isNaN(num) ? 0 : Math.max(0, num);
+};
+
+// Helper function to update text to uppercase (except email)
+const toUpperCaseExceptEmail = (field, value) => {
+  if (field === 'email' || field === 'email_supplier') {
+    return value.toLowerCase();
+  }
+  if (typeof value === 'string' && !field.includes('nomor') && !field.includes('quantity') && !field.includes('price')) {
+    return value.toUpperCase();
+  }
+  return value;
 };
 
 export default function PurchaseOrders() {
