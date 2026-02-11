@@ -23,7 +23,7 @@ export default function Companys() {
   const [showDetail, setShowDetail] = useState(false);
   const [selectedCompany, setSelectedCompany] = useState(null);
   const [formData, setFormData] = useState({
-    nama_company: '',
+    nama_perusahaan: '',
     alamat_lengkap: '',
     nomor_npwp: '',
     nama_bank: '',
