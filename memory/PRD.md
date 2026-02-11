@@ -42,6 +42,12 @@ Aplikasi multi-user billing dan payment dengan fitur Purchase Order (PO) creatio
   - [x] Jenis Pengiriman - Full/Partial with delivery dates per item
   - [x] PPn checkbox with percentage input (opt-in VAT)
   - [x] Auto-calculation: Total = Subtotal + PPn
+  - [x] **No subtotal per item** (hanya total di bawah)
+  - [x] **Input harga dengan separator ribuan** (15.000.000)
+  - [x] **Validasi qty tidak boleh 0 di awal atau negatif**
+  - [x] **Edit PO** (hanya untuk status draft)
+  - [x] **Email supplier field** untuk kirim PO otomatis
+  - [x] **Print PDF** dengan format dokumen resmi
 - [x] Invoices module
 - [x] Payment Requests module
 - [x] Users management (admin only)
