@@ -493,8 +493,9 @@ export default function PurchaseOrders() {
           <Input
             type="email"
             value={formData.email_supplier}
-            onChange={(e) => setFormData({ ...formData, email_supplier: e.target.value })}
+            onChange={(e) => setFormData({ ...formData, email_supplier: e.target.value.toLowerCase() })}
             placeholder="email@supplier.com"
+            style={{ textTransform: 'lowercase' }}
           />
           <p className="text-xs text-slate-500">Email tujuan untuk pengiriman PO otomatis</p>
         </div>
