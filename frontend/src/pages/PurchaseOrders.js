@@ -148,7 +148,8 @@ export default function PurchaseOrders() {
     setFormData({ 
       ...formData, 
       supplier_id: supplierId,
-      email_supplier: supplier?.email || ''
+      email_supplier: supplier?.email || '',
+      nomor_wa_supplier: supplier?.nomor_wa || ''
     });
   };
 
