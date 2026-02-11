@@ -1090,6 +1090,39 @@ export default function PurchaseOrders() {
                                 </Button>
                               </>
                             )}
+                            {/* Gudang Actions - Only for submitted POs */}
+                            {po.status === 'submitted' && ['gudang', 'admin'].includes(user?.role) && (
+                              <div className="flex gap-1">
+                                <Button
+                                  size="sm"
+                                  className="bg-green-600 hover:bg-green-700 text-white text-xs px-2"
+                                  onClick={() => openConfirmDialog(po, 'diterima')}
+                                  data-testid={`confirm-sesuai-${po.id}`}
+                                  title="Sesuai PO"
+                                >
+                                  Sesuai
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  className="bg-yellow-500 hover:bg-yellow-600 text-white text-xs px-2"
+                                  onClick={() => openConfirmDialog(po, 'diterima_adj')}
+                                  data-testid={`confirm-tidak-sesuai-${po.id}`}
+                                  title="Tidak Sesuai PO"
+                                >
+                                  Tidak Sesuai
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="destructive"
+                                  className="text-xs px-2"
+                                  onClick={() => openConfirmDialog(po, 'reject')}
+                                  data-testid={`confirm-reject-${po.id}`}
+                                  title="Reject PO"
+                                >
+                                  Reject
+                                </Button>
+                              </div>
+                            )}
                           </div>
                         </td>
                       </tr>
