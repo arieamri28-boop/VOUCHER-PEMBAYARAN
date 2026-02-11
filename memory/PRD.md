@@ -56,7 +56,13 @@ Aplikasi multi-user billing dan payment dengan fitur Purchase Order (PO) creatio
     - Contoh: PO-BMU-00001 untuk BAROKAH MEKAR UTAMA
     - Nomor urut per perusahaan (bukan global)
   - [x] **Qty dengan separator ribuan** (format: 10.000)
+  - [x] **Kolom Satuan pada Items** - dropdown pilihan: Pcs, Unit, Box, Pack, Set, Lusin, Kg, Gram, Liter, Meter, Roll, Rim, Lembar, Karton
   - [x] **Nomor WhatsApp Supplier** - field untuk kirim pesan WA (format: 6281234567890)
+  - [x] **Print PDF dengan font Calibri:**
+    - Header: 16pt
+    - Sub Header: 14pt
+    - Label/Judul Field: 11pt
+    - Isi/Content: 10pt
 - [x] Invoices module
 - [x] Payment Requests module
 - [x] Users management (admin only)
