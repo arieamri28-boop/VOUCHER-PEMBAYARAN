@@ -273,7 +273,8 @@ export default function Suppliers() {
                 </form>
               </DialogContent>
             </Dialog>
-          )}
+            )}
+          </div>
         </div>
 
         <Card>
