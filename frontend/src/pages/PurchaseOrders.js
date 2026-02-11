@@ -576,7 +576,7 @@ export default function PurchaseOrders() {
         <div className="border rounded-lg p-3 space-y-3">
           {formData.items.map((item, index) => (
             <div key={index} className="grid grid-cols-12 gap-2 items-end pb-3 border-b last:border-b-0 last:pb-0">
-              <div className={formData.jenis_pengiriman === 'partial' ? 'col-span-4' : 'col-span-5'}>
+              <div className={formData.jenis_pengiriman === 'partial' ? 'col-span-3' : 'col-span-4'}>
                 <Label className="text-xs">Nama Item</Label>
                 <Input
                   value={item.name}
@@ -584,6 +584,33 @@ export default function PurchaseOrders() {
                   placeholder="Nama item"
                   required
                 />
+              </div>
+              <div className="col-span-2">
+                <Label className="text-xs">Satuan</Label>
+                <Select 
+                  value={item.satuan || 'pcs'} 
+                  onValueChange={(value) => handleItemChange(index, 'satuan', value)}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Satuan" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="pcs">Pcs</SelectItem>
+                    <SelectItem value="unit">Unit</SelectItem>
+                    <SelectItem value="box">Box</SelectItem>
+                    <SelectItem value="pack">Pack</SelectItem>
+                    <SelectItem value="set">Set</SelectItem>
+                    <SelectItem value="lusin">Lusin</SelectItem>
+                    <SelectItem value="kg">Kg</SelectItem>
+                    <SelectItem value="gram">Gram</SelectItem>
+                    <SelectItem value="liter">Liter</SelectItem>
+                    <SelectItem value="meter">Meter</SelectItem>
+                    <SelectItem value="roll">Roll</SelectItem>
+                    <SelectItem value="rim">Rim</SelectItem>
+                    <SelectItem value="lembar">Lembar</SelectItem>
+                    <SelectItem value="karton">Karton</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
               <div className="col-span-2">
                 <Label className="text-xs">Qty</Label>
@@ -607,7 +634,7 @@ export default function PurchaseOrders() {
                 />
               </div>
               {formData.jenis_pengiriman === 'partial' && (
-                <div className="col-span-2">
+                <div className="col-span-1">
                   <Label className="text-xs">Tgl Kirim</Label>
                   <Input
                     type="date"
