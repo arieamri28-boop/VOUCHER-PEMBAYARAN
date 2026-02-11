@@ -55,6 +55,10 @@ export default function PurchaseOrders() {
   const [showEdit, setShowEdit] = useState(false);
   const [selectedPO, setSelectedPO] = useState(null);
   const [showDetail, setShowDetail] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [confirmType, setConfirmType] = useState(''); // diterima, diterima_adj, reject
+  const [tanggalTerima, setTanggalTerima] = useState(null);
+  const [alasanTidakSesuai, setAlasanTidakSesuai] = useState('');
   const printRef = useRef(null);
   
   const today = new Date().toISOString().split('T')[0];
