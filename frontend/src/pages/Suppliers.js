@@ -30,6 +30,7 @@ export default function Suppliers() {
     nomor_rekening: '',
     nama_pemilik_rekening: '',
     email: '',
+    nomor_wa: '',
     nomor_kontak_person: '',
     nama_kontak_person: ''
   });
