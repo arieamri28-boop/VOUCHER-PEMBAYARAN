@@ -157,7 +157,7 @@ export default function PurchaseOrders() {
 
   const handleAddressChange = (index, value) => {
     const newAddresses = [...formData.alamat_pengiriman];
-    newAddresses[index] = value;
+    newAddresses[index] = value.toUpperCase();
     setFormData({ ...formData, alamat_pengiriman: newAddresses });
   };
 
@@ -166,9 +166,20 @@ export default function PurchaseOrders() {
     setFormData({ 
       ...formData, 
       supplier_id: supplierId,
-      email_supplier: supplier?.email || '',
+      email_supplier: supplier?.email?.toLowerCase() || '',
       nomor_wa_supplier: supplier?.nomor_wa || ''
     });
+  };
+
+  // Helper to update form field with uppercase except email
+  const updatePOFormField = (field, value) => {
+    if (field === 'email_supplier') {
+      setFormData({ ...formData, [field]: value.toLowerCase() });
+    } else if (field === 'notes') {
+      setFormData({ ...formData, [field]: value.toUpperCase() });
+    } else {
+      setFormData({ ...formData, [field]: value });
+    }
   };
 
   const resetForm = () => {
