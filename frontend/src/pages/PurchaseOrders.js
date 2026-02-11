@@ -299,6 +299,212 @@ export default function PurchaseOrders() {
     }
   };
 
+  // Gudang confirmation functions
+  const openConfirmDialog = (po, type) => {
+    setSelectedPO(po);
+    setConfirmType(type);
+    setTanggalTerima(new Date());
+    setAlasanTidakSesuai('');
+    if (type === 'diterima_adj') {
+      setFormData({
+        ...formData,
+        items: (po.items || []).map(item => ({
+          name: item.name || '',
+          satuan: item.satuan || 'pcs',
+          quantity: item.quantity || 1,
+          quantity_display: formatNumber(item.quantity || 1),
+          unit_price: item.unit_price || 0,
+          unit_price_display: formatNumber(item.unit_price || 0),
+          delivery_date: item.delivery_date || ''
+        }))
+      });
+    }
+    setShowConfirm(true);
+  };
+
+  const handleConfirmPO = async () => {
+    if (!tanggalTerima) {
+      toast.error('Pilih tanggal terima barang');
+      return;
+    }
+    
+    try {
+      const confirmData = {
+        status: confirmType,
+        tanggal_terima: format(tanggalTerima, 'yyyy-MM-dd')
+      };
+      
+      if (confirmType === 'diterima_adj') {
+        if (!alasanTidakSesuai) {
+          toast.error('Masukkan alasan tidak sesuai');
+          return;
+        }
+        confirmData.alasan_tidak_sesuai = alasanTidakSesuai;
+        confirmData.items = formData.items.map(item => ({
+          name: item.name,
+          satuan: item.satuan,
+          quantity: item.quantity,
+          unit_price: item.unit_price,
+          delivery_date: item.delivery_date
+        }));
+      }
+      
+      const response = await axios.patch(`${API_URL}/purchase-orders/${selectedPO.id}/confirm`, confirmData);
+      
+      if (confirmType === 'reject') {
+        toast.success('PO berhasil di-reject');
+      } else {
+        toast.success('Konfirmasi berhasil! Mencetak Tanda Terima Barang...');
+        setTimeout(() => printTandaTerima(response.data), 500);
+      }
+      
+      setShowConfirm(false);
+      fetchPOs();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Gagal konfirmasi PO');
+    }
+  };
+
+  // Print Tanda Terima Barang (1/3 A4)
+  const printTandaTerima = (po) => {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('Popup diblokir. Mohon izinkan popup untuk print PDF.');
+      return;
+    }
+    
+    const now = new Date();
+    const tanggalSistem = format(now, 'dd MMMM yyyy, HH:mm', { locale: id });
+    
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>TTB-${po.po_number}</title>
+        <style>
+          @page { size: A4; margin: 5mm; }
+          body { 
+            font-family: Calibri, 'Segoe UI', Tahoma, sans-serif; 
+            padding: 10px; 
+            text-transform: uppercase; 
+            font-size: 9pt;
+            width: 100%;
+            max-width: 210mm;
+            min-height: 99mm; /* 1/3 of A4 height (297mm / 3) */
+            max-height: 99mm;
+            box-sizing: border-box;
+            overflow: hidden;
+          }
+          .header { text-align: center; margin-bottom: 10px; border-bottom: 2px solid #1e40af; padding-bottom: 8px; }
+          .header h1 { margin: 0; color: #1e40af; font-size: 14pt; font-weight: bold; }
+          .header h2 { margin: 5px 0 0 0; color: #334155; font-size: 12pt; font-weight: bold; }
+          .info-row { display: flex; justify-content: space-between; margin-bottom: 8px; }
+          .info-row div { width: 48%; }
+          .info-row p { margin: 2px 0; font-size: 9pt; }
+          .info-row strong { font-size: 10pt; }
+          table { width: 100%; border-collapse: collapse; margin-bottom: 8px; font-size: 9pt; }
+          th { border: 1px solid #e2e8f0; padding: 4px 6px; text-align: left; background: #f1f5f9; font-size: 9pt; }
+          td { border: 1px solid #e2e8f0; padding: 4px 6px; font-size: 9pt; }
+          .text-right { text-align: right; }
+          .text-center { text-align: center; }
+          .total-section { background: #eff6ff; padding: 8px; border-radius: 4px; margin-bottom: 8px; }
+          .total-row { display: flex; justify-content: space-between; font-size: 9pt; }
+          .total-final { font-size: 11pt; font-weight: bold; color: #1e40af; }
+          .footer { display: flex; justify-content: space-between; margin-top: 10px; }
+          .signature { width: 120px; text-align: center; font-size: 9pt; }
+          .signature p { margin-bottom: 30px; font-weight: bold; }
+          .signature-line { border-top: 1px solid #000; padding-top: 3px; font-size: 8pt; }
+          .system-date { text-align: right; font-size: 8pt; color: #64748b; margin-top: 10px; text-transform: none; }
+          .lowercase { text-transform: lowercase; }
+          .normal-case { text-transform: none; }
+          .reason { background: #fef3c7; padding: 6px; border-radius: 4px; margin-bottom: 8px; font-size: 9pt; }
+          @media print { 
+            body { print-color-adjust: exact; -webkit-print-color-adjust: exact; } 
+            @page { size: A4 portrait; margin: 5mm; }
+          }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <h1>TANDA TERIMA BARANG</h1>
+          <h2>${(po.company_name || '-').toUpperCase()}</h2>
+        </div>
+        
+        <div class="info-row">
+          <div>
+            <p><strong>NO. PO:</strong> ${po.po_number}</p>
+            <p><strong>TGL TERIMA:</strong> ${po.tanggal_terima ? new Date(po.tanggal_terima).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase() : '-'}</p>
+          </div>
+          <div>
+            <p><strong>SUPPLIER:</strong> ${(po.supplier_name || '').toUpperCase()}</p>
+            <p><strong>STATUS:</strong> ${po.status === 'diterima' ? 'DITERIMA - SESUAI PO' : 'DITERIMA - ADJUSTMENT'}</p>
+          </div>
+        </div>
+        
+        ${po.alasan_tidak_sesuai ? `
+          <div class="reason">
+            <strong>ALASAN TIDAK SESUAI:</strong> ${po.alasan_tidak_sesuai.toUpperCase()}
+          </div>
+        ` : ''}
+        
+        <table>
+          <thead>
+            <tr>
+              <th class="text-center" style="width: 30px;">NO</th>
+              <th>NAMA ITEM</th>
+              <th class="text-center" style="width: 50px;">SATUAN</th>
+              <th class="text-center" style="width: 60px;">QTY</th>
+              <th class="text-right" style="width: 80px;">HARGA</th>
+              <th class="text-right" style="width: 90px;">JUMLAH</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${(po.items || []).map((item, i) => `
+              <tr>
+                <td class="text-center">${i + 1}</td>
+                <td>${(item.name || '').toUpperCase()}</td>
+                <td class="text-center">${(item.satuan || 'PCS').toUpperCase()}</td>
+                <td class="text-center normal-case">${(item.quantity || 0).toLocaleString('id-ID')}</td>
+                <td class="text-right normal-case">Rp ${(item.unit_price || 0).toLocaleString('id-ID')}</td>
+                <td class="text-right normal-case">Rp ${((item.quantity || 0) * (item.unit_price || 0)).toLocaleString('id-ID')}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+        
+        <div class="total-section">
+          <div class="total-row total-final">
+            <span>TOTAL</span>
+            <span class="normal-case">Rp ${(po.total_amount || 0).toLocaleString('id-ID')}</span>
+          </div>
+        </div>
+        
+        <div class="footer">
+          <div class="signature">
+            <p>DISERAHKAN:</p>
+            <div class="signature-line">SUPPLIER</div>
+          </div>
+          <div class="signature">
+            <p>DITERIMA:</p>
+            <div class="signature-line">${(po.confirmed_by_name || '').toUpperCase()}</div>
+          </div>
+          <div class="signature">
+            <p>MENGETAHUI:</p>
+            <div class="signature-line">________________</div>
+          </div>
+        </div>
+        
+        <div class="system-date">
+          Dicetak: ${tanggalSistem}
+        </div>
+      </body>
+      </html>
+    `);
+    printWindow.document.close();
+    printWindow.focus();
+    setTimeout(() => printWindow.print(), 250);
+  };
+
   const handlePrint = (po) => {
     // Direct print without checking for print-content element
     const printWindow = window.open('', '_blank');
