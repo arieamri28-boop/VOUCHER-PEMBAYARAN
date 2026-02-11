@@ -134,6 +134,7 @@ export default function Companys() {
       nomor_rekening: '',
       nama_pemilik_rekening: '',
       email: '',
+      nomor_wa: '',
       nomor_kontak_person: '',
       nama_kontak_person: ''
     });
@@ -149,6 +150,7 @@ export default function Companys() {
       nomor_rekening: company.nomor_rekening,
       nama_pemilik_rekening: company.nama_pemilik_rekening,
       email: company.email,
+      nomor_wa: company.nomor_wa || '',
       nomor_kontak_person: company.nomor_kontak_person || '',
       nama_kontak_person: company.nama_kontak_person || ''
     });
