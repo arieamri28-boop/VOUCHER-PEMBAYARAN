@@ -158,6 +158,7 @@ class POCreate(BaseModel):
     supplier_id: str
     company_id: str
     email_supplier: Optional[str] = None
+    nomor_wa_supplier: Optional[str] = None
     alamat_pengiriman: List[str]
     termin_pembayaran: int
     jenis_pengiriman: Literal["full", "partial"]
@@ -170,6 +171,7 @@ class POUpdate(BaseModel):
     supplier_id: Optional[str] = None
     company_id: Optional[str] = None
     email_supplier: Optional[str] = None
+    nomor_wa_supplier: Optional[str] = None
     alamat_pengiriman: Optional[List[str]] = None
     termin_pembayaran: Optional[int] = None
     jenis_pengiriman: Optional[Literal["full", "partial"]] = None
