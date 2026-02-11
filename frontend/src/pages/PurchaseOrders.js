@@ -1764,6 +1764,182 @@ export default function PurchaseOrders() {
             )}
           </DialogContent>
         </Dialog>
+
+        {/* Partial Delivery Dialog */}
+        <Dialog open={showPartial} onOpenChange={setShowPartial}>
+          <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Package className="h-5 w-5 text-orange-600" />
+                Partial Delivery - Centang Item yang Diterima
+              </DialogTitle>
+            </DialogHeader>
+            
+            {selectedPO && (
+              <div className="space-y-4">
+                <div className="bg-orange-50 p-3 rounded-lg">
+                  <p className="text-sm"><strong>No. PO:</strong> {selectedPO.po_number}</p>
+                  <p className="text-sm"><strong>Supplier:</strong> {selectedPO.supplier_name}</p>
+                  <p className="text-sm"><strong>Jenis Pengiriman:</strong> Partial (Bertahap)</p>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Tanggal Terima Barang *</Label>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button variant="outline" className="w-full justify-start text-left font-normal">
+                        <CalendarIcon className="mr-2 h-4 w-4" />
+                        {tanggalTerima ? format(tanggalTerima, 'dd MMMM yyyy', { locale: id }) : 'Pilih tanggal'}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                      <Calendar
+                        mode="single"
+                        selected={tanggalTerima}
+                        onSelect={setTanggalTerima}
+                        initialFocus
+                      />
+                    </PopoverContent>
+                  </Popover>
+                </div>
+
+                <div className="space-y-3">
+                  <Label>Centang item yang diterima:</Label>
+                  <div className="border rounded-lg divide-y">
+                    {partialItems.map((item, index) => (
+                      <div key={index} className={`p-3 flex items-center gap-4 ${item.received ? 'bg-green-50' : ''}`}>
+                        <Checkbox
+                          checked={item.received}
+                          onCheckedChange={(checked) => handlePartialItemChange(index, 'received', checked)}
+                          data-testid={`partial-item-${index}`}
+                        />
+                        <div className="flex-1">
+                          <p className="font-semibold">{item.name}</p>
+                          <p className="text-sm text-slate-600">
+                            {item.quantity} {item.satuan} x Rp {(item.unit_price || 0).toLocaleString('id-ID')}
+                          </p>
+                        </div>
+                        {item.received && (
+                          <div className="flex items-center gap-2">
+                            <Label className="text-xs">Qty Terima:</Label>
+                            <Input
+                              type="number"
+                              min="1"
+                              max={item.quantity}
+                              value={item.received_qty}
+                              onChange={(e) => handlePartialItemChange(index, 'received_qty', parseInt(e.target.value) || 1)}
+                              className="w-20"
+                            />
+                          </div>
+                        )}
+                        <div className="text-right min-w-[100px]">
+                          <p className="font-mono font-semibold">
+                            Rp {((item.received ? item.received_qty : 0) * (item.unit_price || 0)).toLocaleString('id-ID')}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="bg-orange-50 border border-orange-200 p-3 rounded-lg">
+                  <div className="flex justify-between font-bold">
+                    <span>Total Diterima</span>
+                    <span className="font-mono text-orange-600">
+                      Rp {partialItems
+                        .filter(item => item.received)
+                        .reduce((sum, item) => sum + ((item.received_qty || 0) * (item.unit_price || 0)), 0)
+                        .toLocaleString('id-ID')}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex gap-2 justify-end">
+                  <Button variant="outline" onClick={() => setShowPartial(false)}>Batal</Button>
+                  <Button 
+                    className="bg-orange-500 hover:bg-orange-600" 
+                    onClick={handleConfirmPartial}
+                    disabled={!partialItems.some(item => item.received)}
+                  >
+                    Simpan & Cetak TTB
+                  </Button>
+                </div>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
+
+        {/* Submit to AP Dialog */}
+        <Dialog open={showSubmitToAP} onOpenChange={setShowSubmitToAP}>
+          <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Submit ke Account Payable - Buat Invoice</DialogTitle>
+            </DialogHeader>
+            
+            {selectedPO && (
+              <div className="space-y-4">
+                <div className="bg-indigo-50 p-3 rounded-lg">
+                  <p className="text-sm"><strong>No. PO:</strong> {selectedPO.po_number}</p>
+                  <p className="text-sm"><strong>Supplier:</strong> {selectedPO.supplier_name}</p>
+                  <p className="text-sm"><strong>Status PO:</strong> <StatusBadge status={selectedPO.status} /></p>
+                </div>
+
+                <div className="bg-yellow-50 border border-yellow-200 p-4 rounded-lg">
+                  <p className="text-yellow-800 font-semibold">Invoice akan dibuat dengan data berikut:</p>
+                  <p className="text-sm text-yellow-700 mt-1">Nomor Invoice akan di-generate otomatis dan dikirim ke AP untuk diproses.</p>
+                </div>
+
+                <div className="space-y-3">
+                  <Label>Pilih item yang akan disubmit ke AP:</Label>
+                  <div className="border rounded-lg divide-y">
+                    {partialItems.map((item, index) => (
+                      <div key={index} className={`p-3 flex items-center gap-4 ${item.received ? 'bg-green-50' : ''}`}>
+                        <Checkbox
+                          checked={item.received}
+                          onCheckedChange={(checked) => handlePartialItemChange(index, 'received', checked)}
+                        />
+                        <div className="flex-1">
+                          <p className="font-semibold">{item.name}</p>
+                          <p className="text-sm text-slate-600">
+                            {item.received_qty || item.quantity} {item.satuan} x Rp {(item.unit_price || 0).toLocaleString('id-ID')}
+                          </p>
+                        </div>
+                        <div className="text-right min-w-[100px]">
+                          <p className="font-mono font-semibold">
+                            Rp {((item.received_qty || item.quantity) * (item.unit_price || 0)).toLocaleString('id-ID')}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="bg-indigo-50 border border-indigo-200 p-3 rounded-lg">
+                  <div className="flex justify-between font-bold">
+                    <span>Total Invoice</span>
+                    <span className="font-mono text-indigo-600">
+                      Rp {partialItems
+                        .filter(item => item.received)
+                        .reduce((sum, item) => sum + ((item.received_qty || item.quantity) * (item.unit_price || 0)), 0)
+                        .toLocaleString('id-ID')}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex gap-2 justify-end">
+                  <Button variant="outline" onClick={() => setShowSubmitToAP(false)}>Batal</Button>
+                  <Button 
+                    className="bg-indigo-600 hover:bg-indigo-700" 
+                    onClick={handleSubmitToAP}
+                    disabled={!partialItems.some(item => item.received)}
+                  >
+                    Buat Invoice & Submit ke AP
+                  </Button>
+                </div>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
     </Layout>
   );
