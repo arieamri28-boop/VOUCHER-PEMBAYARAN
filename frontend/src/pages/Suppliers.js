@@ -124,6 +124,7 @@ export default function Suppliers() {
       nomor_rekening: supplier.nomor_rekening,
       nama_pemilik_rekening: supplier.nama_pemilik_rekening,
       email: supplier.email,
+      nomor_wa: supplier.nomor_wa || '',
       nomor_kontak_person: supplier.nomor_kontak_person || '',
       nama_kontak_person: supplier.nama_kontak_person || ''
     });
