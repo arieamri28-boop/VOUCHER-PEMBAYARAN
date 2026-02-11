@@ -1,4 +1,4 @@
-import { Clock, CheckCircle, XCircle, Loader2, Ban, FileText } from 'lucide-react';
+import { Clock, CheckCircle, XCircle, Loader2, Ban, FileText, Package, PackageCheck, PackageX } from 'lucide-react';
 
 const statusConfig = {
   draft: {
@@ -30,6 +30,22 @@ const statusConfig = {
     label: 'Cancelled',
     className: 'bg-slate-100 text-slate-700 border-slate-200',
     icon: Ban
+  },
+  // Gudang status
+  diterima: {
+    label: 'Diterima',
+    className: 'bg-green-50 text-green-700 border-green-200',
+    icon: PackageCheck
+  },
+  diterima_adj: {
+    label: 'Diterima (Adj)',
+    className: 'bg-yellow-50 text-yellow-700 border-yellow-200',
+    icon: Package
+  },
+  reject: {
+    label: 'Reject',
+    className: 'bg-red-50 text-red-700 border-red-200',
+    icon: PackageX
   }
 };
 
