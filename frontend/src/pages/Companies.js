@@ -142,9 +142,18 @@ export default function Companys() {
     <Layout>
       <div className="space-y-6" data-testid="companys-page">
         <div className="flex items-center justify-between">
-          <h1 className="text-3xl font-bold" style={{ fontFamily: 'Manrope, sans-serif' }}>Database Company</h1>
-          {['purchasing', 'admin'].includes(user?.role) && (
-            <Dialog open={showCreate} onOpenChange={setShowCreate}>
+          <h1 className="text-3xl font-bold" style={{ fontFamily: 'Manrope, sans-serif' }}>Database Perusahaan</h1>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              onClick={fetchCompanies}
+              data-testid="refresh-companies-button"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mr-2"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/></svg>
+              Refresh
+            </Button>
+            {['purchasing', 'admin'].includes(user?.role) && (
+              <Dialog open={showCreate} onOpenChange={setShowCreate}>
               <DialogTrigger asChild>
                 <Button data-testid="create-company-button" className="bg-blue-600 hover:bg-blue-700">
                   <Plus className="mr-2 h-4 w-4" /> Tambah Company
