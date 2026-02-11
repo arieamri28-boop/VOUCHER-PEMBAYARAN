@@ -97,7 +97,7 @@ export default function Suppliers() {
       resetForm();
       fetchSuppliers();
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Gagal menambahkan supplier');
+      toast.error(getErrorMessage(error, 'Gagal menambahkan supplier'));
     }
   };
 
@@ -110,7 +110,7 @@ export default function Suppliers() {
       resetForm();
       fetchSuppliers();
     } catch (error) {
-      toast.error('Gagal update supplier');
+      toast.error(getErrorMessage(error, 'Gagal update supplier'));
     }
   };
 
@@ -121,7 +121,7 @@ export default function Suppliers() {
       toast.success('Supplier berhasil dihapus!');
       fetchSuppliers();
     } catch (error) {
-      toast.error('Gagal menghapus supplier');
+      toast.error(getErrorMessage(error, 'Gagal menghapus supplier'));
     }
   };
 
