@@ -500,6 +500,7 @@ async def create_purchase_order(po_data: POCreate, current_user: User = Depends(
         supplier_id=po_data.supplier_id,
         supplier_name=supplier['nama_supplier'],
         supplier_data=supplier,
+        email_supplier=po_data.email_supplier or supplier.get('email', ''),
         company_id=po_data.company_id,
         company_name=company['nama_perusahaan'],
         company_data=company,
