@@ -61,6 +61,20 @@ export default function Companys() {
     }
   };
 
+  // Helper to extract error message from API response
+  const getErrorMessage = (error, defaultMsg) => {
+    const detail = error.response?.data?.detail;
+    if (!detail) return defaultMsg;
+    if (typeof detail === 'string') return detail;
+    if (Array.isArray(detail)) {
+      return detail.map(e => e.msg || e.message || JSON.stringify(e)).join(', ');
+    }
+    if (typeof detail === 'object') {
+      return detail.msg || detail.message || JSON.stringify(detail);
+    }
+    return defaultMsg;
+  };
+
   const handleCreate = async (e) => {
     e.preventDefault();
     try {
@@ -70,7 +84,7 @@ export default function Companys() {
       resetForm();
       fetchCompanys();
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Gagal menambahkan company');
+      toast.error(getErrorMessage(error, 'Gagal menambahkan company'));
     }
   };
 
@@ -83,7 +97,7 @@ export default function Companys() {
       resetForm();
       fetchCompanys();
     } catch (error) {
-      toast.error('Gagal update company');
+      toast.error(getErrorMessage(error, 'Gagal update company'));
     }
   };
 
@@ -94,7 +108,7 @@ export default function Companys() {
       toast.success('Company berhasil dihapus!');
       fetchCompanys();
     } catch (error) {
-      toast.error('Gagal menghapus company');
+      toast.error(getErrorMessage(error, 'Gagal menghapus company'));
     }
   };
 
