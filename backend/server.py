@@ -608,6 +608,8 @@ async def update_purchase_order(po_id: str, po_data: POUpdate, current_user: Use
     
     if po_data.email_supplier is not None:
         update_data['email_supplier'] = po_data.email_supplier
+    if po_data.nomor_wa_supplier is not None:
+        update_data['nomor_wa_supplier'] = po_data.nomor_wa_supplier
     if po_data.alamat_pengiriman is not None:
         update_data['alamat_pengiriman'] = po_data.alamat_pengiriman
     if po_data.termin_pembayaran is not None:
