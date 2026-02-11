@@ -566,13 +566,8 @@ export default function PurchaseOrders() {
                 <Input
                   type="text"
                   inputMode="numeric"
-                  value={item.quantity}
+                  value={item.quantity_display || formatNumber(item.quantity)}
                   onChange={(e) => handleItemChange(index, 'quantity', e.target.value)}
-                  onBlur={(e) => {
-                    // Clean up on blur
-                    const cleanValue = parseInt(e.target.value.replace(/[^0-9]/g, ''), 10) || 1;
-                    handleItemChange(index, 'quantity', Math.max(1, cleanValue).toString());
-                  }}
                   required
                 />
               </div>
