@@ -59,6 +59,11 @@ export default function PurchaseOrders() {
   const [confirmType, setConfirmType] = useState(''); // diterima, diterima_adj, reject
   const [tanggalTerima, setTanggalTerima] = useState(null);
   const [alasanTidakSesuai, setAlasanTidakSesuai] = useState('');
+  const [partialItems, setPartialItems] = useState([]); // For partial delivery checkbox
+  const [showPartial, setShowPartial] = useState(false); // Partial delivery dialog
+  const [showSubmitToAP, setShowSubmitToAP] = useState(false); // Submit to AP dialog
+  const [sortField, setSortField] = useState('po_date'); // Default sort by date
+  const [sortDirection, setSortDirection] = useState('desc'); // desc = newest first
   const printRef = useRef(null);
   
   const today = new Date().toISOString().split('T')[0];
