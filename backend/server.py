@@ -104,6 +104,11 @@ class PurchaseOrder(BaseModel):
     confirmed_by: Optional[str] = None
     confirmed_by_name: Optional[str] = None
     confirmed_at: Optional[str] = None
+    # Partial delivery tracking
+    received_items: Optional[List[dict]] = None  # Items that have been received with their quantities
+    linked_invoices: Optional[List[str]] = None  # List of invoice IDs created from this PO
+    original_total: Optional[float] = None  # Original total before any adjustment
+    received_total: Optional[float] = None  # Total value of received items
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
