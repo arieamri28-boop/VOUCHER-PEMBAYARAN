@@ -8,7 +8,7 @@ import pytest
 import requests
 import os
 
-BASE_URL = os.environ.get('REACT_APP_BACKEND_URL', 'https://payment-request-form.preview.emergentagent.com').rstrip('/')
+BASE_URL = os.environ.get('REACT_APP_BACKEND_URL', 'https://transaction-removal.preview.emergentagent.com').rstrip('/')
 
 class TestPOFeatures:
     """Test Purchase Order editing and related features"""
