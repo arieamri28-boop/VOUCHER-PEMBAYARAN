@@ -685,6 +685,141 @@ export default function PaymentRequests() {
             )}
           </DialogContent>
         </Dialog>
+
+        {/* Internal Payment Request Detail Dialog */}
+        <Dialog open={showInternalDetail} onOpenChange={setShowInternalDetail}>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle>Detail Internal Payment Request</DialogTitle>
+              <p className="text-sm text-slate-600">Informasi lengkap payment request dari user Internal</p>
+            </DialogHeader>
+            {selectedInternalRequest && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <p className="text-sm text-slate-600">Request Number</p>
+                    <p className="font-mono font-semibold">{selectedInternalRequest.request_number}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-slate-600">Tipe Request</p>
+                    <p className="font-semibold">{selectedInternalRequest.tipe_request}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-slate-600">Perusahaan</p>
+                    <p className="font-semibold">{selectedInternalRequest.company_name}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-slate-600">Status</p>
+                    <StatusBadge status={selectedInternalRequest.status} />
+                  </div>
+                  <div className="col-span-2">
+                    <p className="text-sm text-slate-600">Amount</p>
+                    <p className="font-mono font-semibold text-lg">Rp {selectedInternalRequest.amount?.toLocaleString('id-ID')}</p>
+                  </div>
+                </div>
+
+                {/* Data Penerima */}
+                <div className="bg-purple-50 p-4 rounded-lg border border-purple-200">
+                  <p className="text-sm font-semibold text-purple-700 mb-3">Data Penerima</p>
+                  <div className="grid grid-cols-2 gap-3 text-sm">
+                    <div>
+                      <p className="text-slate-500">Nama</p>
+                      <p className="font-semibold">{selectedInternalRequest.penerima_nama}</p>
+                    </div>
+                    <div>
+                      <p className="text-slate-500">Email</p>
+                      <p className="font-semibold">{selectedInternalRequest.penerima_email || '-'}</p>
+                    </div>
+                    <div>
+                      <p className="text-slate-500">No. Rekening</p>
+                      <p className="font-mono font-semibold">{selectedInternalRequest.penerima_rekening || '-'}</p>
+                    </div>
+                    <div>
+                      <p className="text-slate-500">Nama Bank</p>
+                      <p className="font-semibold">{selectedInternalRequest.penerima_bank || '-'}</p>
+                    </div>
+                    <div>
+                      <p className="text-slate-500">No. WA</p>
+                      <p className="font-semibold">{selectedInternalRequest.penerima_wa || '-'}</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-sm text-slate-600">Requested By</p>
+                  <p className="font-semibold">{selectedInternalRequest.created_by_name}</p>
+                  <p className="text-xs text-slate-500">
+                    {selectedInternalRequest.created_at && new Date(selectedInternalRequest.created_at).toLocaleString('id-ID')}
+                  </p>
+                </div>
+
+                {selectedInternalRequest.approved_by_name && (
+                  <div>
+                    <p className="text-sm text-slate-600">Approved/Rejected By</p>
+                    <p className="font-semibold">{selectedInternalRequest.approved_by_name}</p>
+                  </div>
+                )}
+
+                {selectedInternalRequest.rejection_reason && (
+                  <div className="bg-rose-50 p-4 rounded-lg border border-rose-200">
+                    <p className="text-sm font-semibold text-rose-700">Alasan Penolakan</p>
+                    <p className="text-sm text-rose-900">{selectedInternalRequest.rejection_reason}</p>
+                  </div>
+                )}
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
+
+        {/* Internal Payment Request Approval Dialog */}
+        <Dialog open={showInternalApproval} onOpenChange={setShowInternalApproval}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>
+                {approvalAction === 'approve' ? 'Setujui' : 'Tolak'} Internal Payment Request
+              </DialogTitle>
+              <p className="text-sm text-slate-600">Konfirmasi aksi Anda</p>
+            </DialogHeader>
+            {selectedInternalRequest && (
+              <div className="space-y-4">
+                <div className="bg-purple-50 p-4 rounded-lg">
+                  <p className="text-sm text-slate-600">Request Number</p>
+                  <p className="font-mono font-semibold">{selectedInternalRequest.request_number}</p>
+                  <p className="text-sm text-slate-600 mt-2">Tipe Request</p>
+                  <p className="font-semibold">{selectedInternalRequest.tipe_request}</p>
+                  <p className="text-sm text-slate-600 mt-2">Amount</p>
+                  <p className="font-mono font-semibold text-lg">Rp {selectedInternalRequest.amount?.toLocaleString('id-ID')}</p>
+                  <p className="text-sm text-slate-600 mt-2">Penerima</p>
+                  <p className="font-semibold">{selectedInternalRequest.penerima_nama}</p>
+                </div>
+
+                {approvalAction === 'reject' && (
+                  <div className="space-y-2">
+                    <Label htmlFor="internal-rejection-reason">Alasan Penolakan</Label>
+                    <textarea
+                      id="internal-rejection-reason"
+                      data-testid="internal-rejection-reason-input"
+                      className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                      value={rejectionReason}
+                      onChange={(e) => setRejectionReason(e.target.value)}
+                      required
+                      placeholder="Masukkan alasan penolakan..."
+                    />
+                  </div>
+                )}
+
+                <Button
+                  onClick={() => handleInternalApproval(selectedInternalRequest.id)}
+                  className={`w-full ${approvalAction === 'approve' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'}`}
+                  data-testid="confirm-internal-approval-button"
+                  disabled={approvalAction === 'reject' && !rejectionReason}
+                >
+                  {approvalAction === 'approve' ? 'Konfirmasi Approval' : 'Konfirmasi Penolakan'}
+                </Button>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
     </Layout>
   );
