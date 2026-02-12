@@ -925,6 +925,8 @@ async def confirm_purchase_order(po_id: str, confirmation: POConfirmation, curre
     elif confirmation.status == "reject":
         update_data["status"] = "reject"
         update_data["received_total"] = 0
+        if confirmation.alasan_reject:
+            update_data["alasan_reject"] = confirmation.alasan_reject
     
     await db.purchase_orders.update_one({"id": po_id}, {"$set": update_data})
     
