@@ -612,6 +612,31 @@ export default function PurchaseOrders() {
     }
   };
 
+  // Admin delete function
+  const openDeleteDialog = (po) => {
+    setItemToDelete(po);
+    setDeleteDialogOpen(true);
+  };
+
+  const handleDelete = async (reason) => {
+    if (!itemToDelete) return;
+    
+    setDeleteLoading(true);
+    try {
+      await axios.delete(`${API_URL}/admin/transactions/purchase_order/${itemToDelete.id}`, {
+        data: { reason }
+      });
+      toast.success(`PO ${itemToDelete.po_number} berhasil dihapus`);
+      setDeleteDialogOpen(false);
+      setItemToDelete(null);
+      fetchPOs();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Gagal menghapus PO');
+    } finally {
+      setDeleteLoading(false);
+    }
+  };
+
   // Gudang confirmation functions
   const openConfirmDialog = (po, type) => {
     setSelectedPO(po);
