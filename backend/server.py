@@ -1896,11 +1896,11 @@ async def create_internal_payment_request(
         "company_name": company.get("nama_perusahaan"),
         "amount": request_data.amount,
         "penerima_user_id": request_data.penerima_user_id,
-        "penerima_nama": penerima.get("name"),
-        "penerima_rekening": penerima.get("nomor_rekening"),
-        "penerima_bank": penerima.get("nama_bank"),
-        "penerima_wa": penerima.get("nomor_wa"),
-        "penerima_email": penerima.get("email"),
+        "penerima_nama": penerima_nama,
+        "penerima_rekening": penerima_rekening,
+        "penerima_bank": penerima_bank,
+        "penerima_wa": penerima_wa,
+        "penerima_email": penerima_email,
         "status": "proses_bayar",
         "created_by": current_user.id,
         "created_by_name": current_user.name,
@@ -1914,7 +1914,7 @@ async def create_internal_payment_request(
     if background_tasks:
         background_tasks.add_task(
             send_email_notification,
-            penerima.get('email'),
+            penerima_email,
             f"New Internal Payment Request: {request_number}",
             f"<p>A new internal payment request has been submitted by {current_user.name}.</p>"
             f"<p>Type: {request_data.tipe_request}</p>"
