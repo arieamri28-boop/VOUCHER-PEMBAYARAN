@@ -204,6 +204,7 @@ class POConfirmation(BaseModel):
 
 class POPartialSubmit(BaseModel):
     """Submit partial delivery items to create invoice"""
+    invoice_number: str  # Manual invoice number input
     tanggal_terima: str
     items_to_submit: List[dict]  # Items with their received quantities to convert to invoice
 
