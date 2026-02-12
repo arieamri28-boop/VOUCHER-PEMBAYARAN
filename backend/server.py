@@ -417,7 +417,10 @@ async def register(user_data: UserCreate):
     user = User(
         email=user_data.email,
         name=user_data.name,
-        role=user_data.role
+        role=user_data.role,
+        nomor_rekening=user_data.nomor_rekening,
+        nama_bank=user_data.nama_bank,
+        nomor_wa=user_data.nomor_wa
     )
     doc = user.model_dump()
     doc['password'] = hash_password(user_data.password)
