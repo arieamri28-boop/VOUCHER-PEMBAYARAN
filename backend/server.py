@@ -199,6 +199,7 @@ class POConfirmation(BaseModel):
     status: Literal["diterima", "diterima_adj", "diterima_partial", "reject"]
     tanggal_terima: str  # Date when goods received
     alasan_tidak_sesuai: Optional[str] = None
+    alasan_reject: Optional[str] = None  # Reason for rejection
     items: Optional[List[dict]] = None  # Updated items if not matching
     received_items: Optional[List[dict]] = None  # For partial: items with received flag
 
