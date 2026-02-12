@@ -11,6 +11,9 @@ import Invoices from "./pages/Invoices";
 import PaymentRequests from "./pages/PaymentRequests";
 import Users from "./pages/Users";
 import InternalPaymentForm from "./pages/InternalPaymentForm";
+import Recipients from "./pages/Recipients";
+import BankProcess from "./pages/BankProcess";
+import UploadBukti from "./pages/UploadBukti";
 import { Toaster } from "sonner";
 
 function ProtectedRoute({ children }) {
@@ -90,6 +93,21 @@ function App() {
           <Route path="/payment-requests" element={
             <ProtectedRoute>
               <PaymentRequests />
+            </ProtectedRoute>
+          } />
+          <Route path="/recipients" element={
+            <ProtectedRoute>
+              <Recipients />
+            </ProtectedRoute>
+          } />
+          <Route path="/bank-process" element={
+            <ProtectedRoute>
+              <BankProcess />
+            </ProtectedRoute>
+          } />
+          <Route path="/upload-bukti" element={
+            <ProtectedRoute>
+              <UploadBukti />
             </ProtectedRoute>
           } />
           <Route path="/users" element={
