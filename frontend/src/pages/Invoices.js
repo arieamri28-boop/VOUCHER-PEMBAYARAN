@@ -228,6 +228,10 @@ export default function Invoices() {
       toast.error('Pilih perusahaan tujuan terlebih dahulu');
       return;
     }
+    if (!invoiceDate) {
+      toast.error('Pilih tanggal invoice');
+      return;
+    }
     
     const validAddresses = formData.alamat_pengiriman.filter(addr => addr.trim() !== '');
     if (validAddresses.length === 0) {
@@ -239,6 +243,7 @@ export default function Invoices() {
       const submitData = {
         ...formData,
         invoice_number: formData.invoice_number.trim().toUpperCase(),
+        invoice_date: format(invoiceDate, 'yyyy-MM-dd'),
         alamat_pengiriman: validAddresses,
         items: formData.items.map(item => ({
           name: item.name,
@@ -253,6 +258,7 @@ export default function Invoices() {
       toast.success('Invoice berhasil dibuat!');
       setShowCreate(false);
       resetForm();
+      setInvoiceDate(null);
       fetchInvoices();
     } catch (error) {
       toast.error(error.response?.data?.detail || 'Gagal membuat invoice');
