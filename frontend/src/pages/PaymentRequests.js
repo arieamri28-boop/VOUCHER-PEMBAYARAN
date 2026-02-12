@@ -1006,6 +1006,17 @@ export default function PaymentRequests() {
             )}
           </DialogContent>
         </Dialog>
+
+        {/* Delete Confirmation Dialog */}
+        <DeleteConfirmDialog
+          open={deleteDialogOpen}
+          onOpenChange={setDeleteDialogOpen}
+          onConfirm={handleDelete}
+          title="Hapus Transaksi"
+          description="Apakah Anda yakin ingin menghapus data ini? Tindakan ini tidak dapat dibatalkan dan akan dicatat dalam log penghapusan."
+          itemName={itemToDelete ? `${itemToDelete.request_number || itemToDelete.invoice_number} - Rp ${(itemToDelete.nilai_pengajuan || itemToDelete.total_amount || 0).toLocaleString('id-ID')}` : ''}
+          loading={deleteLoading}
+        />
       </div>
     </Layout>
   );
