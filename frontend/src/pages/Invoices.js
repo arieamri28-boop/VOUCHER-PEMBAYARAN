@@ -48,6 +48,7 @@ export default function Invoices() {
   const today = new Date().toISOString().split('T')[0];
   
   const initialFormState = {
+    invoice_number: '',
     supplier_id: '',
     company_id: '',
     email_supplier: '',
