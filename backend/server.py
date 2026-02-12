@@ -205,8 +205,13 @@ class POConfirmation(BaseModel):
 class POPartialSubmit(BaseModel):
     """Submit partial delivery items to create invoice"""
     invoice_number: str  # Manual invoice number input
-    tanggal_terima: str
+    tanggal_terima: str  # Date when goods received
+    tanggal_invoice: str  # Invoice date (can be different from tanggal_terima)
     items_to_submit: List[dict]  # Items with their received quantities to convert to invoice
+
+class PORejectData(BaseModel):
+    """Data for rejecting PO"""
+    alasan_reject: str  # Reason for rejection
 
 
 class Invoice(BaseModel):
