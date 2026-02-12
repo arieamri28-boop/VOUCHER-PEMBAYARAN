@@ -130,9 +130,10 @@ Aplikasi multi-user billing dan payment dengan fitur Purchase Order (PO) creatio
 ## Test Credentials
 | User | Email | Password | Role |
 |------|-------|----------|------|
+| Admin | admin@test.com | password | admin |
 | Internal | internal@test.com | password123 | internal |
 | Approval | approval@test.com | password123 | approval |
-| Admin | admin@demo.com | admin123 | admin |
+| Gudang | gudang2@test.com | password | gudang |
 
 ## PPh Calculation Formula
 ```
