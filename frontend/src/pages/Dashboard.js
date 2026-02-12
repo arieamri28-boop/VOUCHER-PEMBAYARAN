@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
 import axios from 'axios';
 import { 
   FileText, Clock, CheckCircle, Package, Building2, 
-  PackageCheck, PackageX, PackageMinus, Receipt, CreditCard
+  PackageCheck, PackageX, PackageMinus, Receipt, CreditCard, AlertTriangle
 } from 'lucide-react';
 import { toast } from 'sonner';
 
