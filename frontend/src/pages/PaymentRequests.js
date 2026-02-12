@@ -389,14 +389,28 @@ export default function PaymentRequests() {
                               )}
                             </td>
                             <td className="px-4 py-3">
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => { setSelectedInvoice(invoice); setShowInvoiceDetail(true); }}
-                                data-testid={`view-proses-bayar-${invoice.id}`}
-                              >
-                                <Eye className="h-4 w-4" />
-                              </Button>
+                              <div className="flex gap-2">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => { setSelectedInvoice(invoice); setShowInvoiceDetail(true); }}
+                                  data-testid={`view-proses-bayar-${invoice.id}`}
+                                >
+                                  <Eye className="h-4 w-4" />
+                                </Button>
+                                {/* Admin Delete Button */}
+                                {user?.role === 'admin' && (
+                                  <Button
+                                    size="sm"
+                                    variant="destructive"
+                                    onClick={() => openDeleteDialog(invoice, 'invoice_full')}
+                                    data-testid={`delete-proses-bayar-${invoice.id}`}
+                                    title="Hapus Invoice"
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                )}
+                              </div>
                             </td>
                           </tr>
                         );
