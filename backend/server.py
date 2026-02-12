@@ -1005,17 +1005,21 @@ async def confirm_purchase_order(po_id: str, confirmation: POConfirmation, curre
 
 @api_router.post("/purchase-orders/{po_id}/submit-to-ap")
 async def submit_po_to_ap(po_id: str, submit_data: POPartialSubmit, current_user: User = Depends(get_current_user)):
-    """Submit confirmed PO items to Account Payable by creating an invoice"""
+    """Submit confirmed PO items to Invoice (Submit Invoice)"""
     if current_user.role not in ["gudang", "admin"]:
-        raise HTTPException(status_code=403, detail="Only gudang/admin users can submit to AP")
+        raise HTTPException(status_code=403, detail="Only gudang/admin users can submit invoice")
     
     po = await db.purchase_orders.find_one({"id": po_id}, {"_id": 0})
     if not po:
         raise HTTPException(status_code=404, detail="Purchase order not found")
     
-    # Can only submit confirmed POs to AP
+    # Can only submit confirmed POs
     if po['status'] not in ['diterima', 'diterima_adj', 'diterima_partial']:
-        raise HTTPException(status_code=400, detail="Only confirmed POs can be submitted to AP")
+        raise HTTPException(status_code=400, detail="Only confirmed POs can be submitted")
+    
+    # Check if already submitted to invoice
+    if po.get('submitted_to_invoice'):
+        raise HTTPException(status_code=400, detail="PO already submitted to invoice")
     
     # Use manual invoice number from user input
     invoice_number = submit_data.invoice_number.upper().strip()
@@ -1037,8 +1041,9 @@ async def submit_po_to_ap(po_id: str, submit_data: POPartialSubmit, current_user
     
     # Use manual invoice date from user input
     invoice_date = submit_data.tanggal_invoice
+    now = datetime.now(timezone.utc)
     
-    # Create invoice (InvoiceFull model is already defined in this file)
+    # Create invoice
     invoice = {
         "id": str(uuid.uuid4()),
         "invoice_number": invoice_number,
@@ -1066,20 +1071,29 @@ async def submit_po_to_ap(po_id: str, submit_data: POPartialSubmit, current_user
         "created_by": current_user.id,
         "created_by_name": current_user.name,
         "notes": f"Generated from PO {po.get('po_number')} - Tanggal Terima: {submit_data.tanggal_terima}",
-        "created_at": datetime.now(timezone.utc).isoformat(),
-        "updated_at": datetime.now(timezone.utc).isoformat()
+        # Tracking from PO
+        "submitted_from_po_at": now.isoformat(),
+        "submitted_from_po_by": current_user.id,
+        "submitted_from_po_by_name": current_user.name,
+        "submitted_to_payment": False,
+        "created_at": now.isoformat(),
+        "updated_at": now.isoformat()
     }
     
     await db.invoices_full.insert_one(invoice)
     
-    # Update PO with linked invoice
+    # Update PO with linked invoice and mark as submitted to invoice
     linked_invoices = po.get('linked_invoices', []) or []
     linked_invoices.append(invoice['id'])
     await db.purchase_orders.update_one(
         {"id": po_id}, 
         {"$set": {
             "linked_invoices": linked_invoices,
-            "updated_at": datetime.now(timezone.utc).isoformat()
+            "submitted_to_invoice": True,
+            "submitted_to_invoice_at": now.isoformat(),
+            "submitted_to_invoice_by": current_user.id,
+            "submitted_to_invoice_by_name": current_user.name,
+            "updated_at": now.isoformat()
         }}
     )
     
@@ -1087,10 +1101,11 @@ async def submit_po_to_ap(po_id: str, submit_data: POPartialSubmit, current_user
     invoice.pop('_id', None)
     
     return {
-        "message": "Invoice created and submitted to AP",
+        "message": "Invoice berhasil dibuat dan dikirim",
         "invoice_number": invoice_number,
         "invoice_id": invoice['id'],
-        "total_amount": total_amount
+        "total_amount": total_amount,
+        "submitted_at": now.isoformat()
     }
 
 @api_router.post("/invoices", response_model=Invoice)
