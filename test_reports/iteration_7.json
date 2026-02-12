@@ -1,0 +1,83 @@
+{
+  "summary": "Completed testing of Invoice sorting functionality and manual date picker. Fixed backend bug where invoice_date parameter was not being returned correctly after creation. All features working: sorting by Tanggal/Supplier/Perusahaan/Status columns, manual date picker (not auto-fill), date validation before submit.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "passed_tests": [
+    "Backend: POST /api/invoices-full with manual invoice_date parameter - Date correctly stored and returned",
+    "Backend: POST /api/invoices-full without date - Uses current date as default",
+    "Backend: GET /api/invoices-full returns all sortable fields (invoice_date, supplier_name, company_name, status)",
+    "Backend: Multiple invoices created with different dates for sorting verification",
+    "Frontend: Invoices page loads with sortable table headers",
+    "Frontend: Tanggal (Date) column header clickable with sort icon - toggles asc/desc",
+    "Frontend: Supplier column header clickable with sort icon - toggles asc/desc",
+    "Frontend: Perusahaan (Company) column header clickable with sort icon - toggles asc/desc",
+    "Frontend: Status column header clickable with sort icon - toggles asc/desc",
+    "Frontend: Sort order changes on header click (verified with date order: 5/1/2025 -> 12/2/2026)",
+    "Frontend: Buat Invoice Baru dialog has manual date picker (not auto-fill)",
+    "Frontend: Date picker shows 'Pilih tanggal invoice' placeholder initially",
+    "Frontend: Date picker opens shadcn Calendar component on click",
+    "Frontend: Date picker allows selecting specific date from calendar",
+    "Frontend: Helper text shows 'Pilih tanggal invoice secara manual'",
+    "Frontend: Date validation - form blocked if date not selected (JavaScript validation at line 231-234)"
+  ],
+  "test_report_links": [
+    "/app/backend/tests/test_invoice_sorting_date.py",
+    "/app/test_reports/pytest/test_invoice_sorting.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Fixed: Backend /api/invoices-full POST endpoint was returning invoice object with default invoice_date instead of the manually provided date. Now correctly returns created invoice with proper date from database."
+  ],
+  "updated_files": [
+    "/app/backend/server.py",
+    "/app/backend/tests/test_invoice_sorting_date.py"
+  ],
+  "success_rate": {
+    "backend": "100% - 5/5 tests passed",
+    "frontend": "100% - All sorting and date picker features verified working"
+  },
+  "test_credentials": {
+    "purchasing_user": {
+      "email": "purchasing@test.com",
+      "password": "password123",
+      "role": "purchasing"
+    }
+  },
+  "seed_data_creation": "Created test invoices with prefix TEST- for sorting verification",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Invoice sorting fully functional - 4 sortable columns (Tanggal, Supplier, Perusahaan, Status) with toggle icons. Manual date picker using shadcn Calendar component - NOT auto-fill, requires user selection. Date validation in handleCreate function prevents submission without date selection.",
+  "features_verified": {
+    "sorting_functionality": {
+      "status": "PASSED",
+      "details": "4 columns sortable: Tanggal, Supplier, Perusahaan, Status. Click toggles asc/desc. Icons: ArrowUp (active asc), ArrowDown (active desc), ArrowUpDown (inactive)"
+    },
+    "manual_date_picker": {
+      "status": "PASSED",
+      "details": "Date picker with placeholder 'Pilih tanggal invoice', opens Calendar on click, date not auto-filled, helper text 'Pilih tanggal invoice secara manual'"
+    },
+    "date_validation": {
+      "status": "PASSED",
+      "details": "Validation at line 231-234 in handleCreate checks if (!invoiceDate) and shows toast.error('Pilih tanggal invoice')"
+    }
+  },
+  "bug_fixed": {
+    "description": "Fixed invoice_date not being returned correctly after invoice creation",
+    "file": "/app/backend/server.py",
+    "line_range": "1193-1202",
+    "before": "return invoice (which had default date from model)",
+    "after": "doc.pop('_id', None); doc['invoice_date'] = datetime.fromisoformat(invoice_date); return InvoiceFull(**doc)",
+    "root_cause": "The endpoint was returning the InvoiceFull model object which had its own default invoice_date from the Field default_factory, instead of returning the document with the manually provided date that was saved to database."
+  },
+  "mocked_apis": {
+    "has_mocked_apis": true,
+    "mocked_apis_list": ["Email notification (SendGrid)", "WhatsApp notification"]
+  }
+}
