@@ -1976,9 +1976,37 @@ export default function PurchaseOrders() {
                   <p className="text-sm"><strong>Status PO:</strong> <StatusBadge status={selectedPO.status} /></p>
                 </div>
 
-                <div className="bg-yellow-50 border border-yellow-200 p-4 rounded-lg">
-                  <p className="text-yellow-800 font-semibold">Invoice akan dibuat dengan data berikut:</p>
-                  <p className="text-sm text-yellow-700 mt-1">Nomor Invoice akan di-generate otomatis dan dikirim ke AP untuk diproses.</p>
+                {/* Manual Invoice Number Input */}
+                <div className="space-y-2">
+                  <Label>Nomor Invoice *</Label>
+                  <Input
+                    value={invoiceNumber}
+                    onChange={(e) => setInvoiceNumber(e.target.value.toUpperCase())}
+                    placeholder="MASUKKAN NOMOR INVOICE"
+                    style={{ textTransform: 'uppercase' }}
+                    className="font-mono"
+                  />
+                  <p className="text-xs text-slate-500">Masukkan nomor invoice secara manual</p>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Tanggal Terima Barang *</Label>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button variant="outline" className="w-full justify-start text-left font-normal">
+                        <CalendarIcon className="mr-2 h-4 w-4" />
+                        {tanggalTerima ? format(tanggalTerima, 'dd MMMM yyyy', { locale: id }) : 'Pilih tanggal'}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                      <Calendar
+                        mode="single"
+                        selected={tanggalTerima}
+                        onSelect={setTanggalTerima}
+                        initialFocus
+                      />
+                    </PopoverContent>
+                  </Popover>
                 </div>
 
                 <div className="space-y-3">
@@ -2019,11 +2047,11 @@ export default function PurchaseOrders() {
                 </div>
 
                 <div className="flex gap-2 justify-end">
-                  <Button variant="outline" onClick={() => setShowSubmitToAP(false)}>Batal</Button>
+                  <Button variant="outline" onClick={() => { setShowSubmitToAP(false); setInvoiceNumber(''); }}>Batal</Button>
                   <Button 
                     className="bg-indigo-600 hover:bg-indigo-700" 
                     onClick={handleSubmitToAP}
-                    disabled={!partialItems.some(item => item.received)}
+                    disabled={!partialItems.some(item => item.received) || !invoiceNumber.trim()}
                   >
                     Buat Invoice & Submit ke AP
                   </Button>
