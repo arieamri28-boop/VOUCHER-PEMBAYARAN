@@ -16,11 +16,16 @@ Aplikasi multi-user billing dan payment dengan fitur Purchase Order (PO) creatio
 - [x] Input alasan penghapusan (opsional)
 - [x] Tipe transaksi yang bisa dihapus: purchase_order, invoice, invoice_full, payment_request, internal_payment_request, bank_process, supplier, company, recipient
 
-**Frontend:**
-- [x] Tombol delete merah (trash icon) di halaman Invoices, Purchase Orders, Payment Requests
-- [x] Tombol hanya muncul untuk user dengan role admin
-- [x] Dialog konfirmasi dengan detail transaksi dan input alasan
+**Frontend (Tombol Delete untuk Admin):**
+- [x] Halaman Invoices
+- [x] Halaman Purchase Orders
+- [x] Halaman Payment Requests (Invoice Proses Bayar)
+- [x] Halaman Payment Requests (Legacy - PR-00001, dll)
+- [x] Halaman Payment Requests (Internal Payment Requests)
+- [x] Halaman Proses Bank (Siap Proses & Sudah Di-export)
+- [x] Halaman Upload Bukti (Menunggu Upload & Sudah Upload)
 - [x] Komponen reusable `DeleteConfirmDialog.js`
+- [x] Dialog konfirmasi dengan detail transaksi dan input alasan
 
 #### Phase 8 - Bank Processing & Data Penerima
 **Menu Data Penerima:**
