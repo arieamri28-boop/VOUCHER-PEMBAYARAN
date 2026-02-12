@@ -44,6 +44,9 @@ export default function Invoices() {
   const [showEdit, setShowEdit] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState(null);
   const [showDetail, setShowDetail] = useState(false);
+  const [invoiceDate, setInvoiceDate] = useState(null); // Manual invoice date
+  const [sortField, setSortField] = useState('invoice_date'); // Default sort by date
+  const [sortDirection, setSortDirection] = useState('desc'); // desc = newest first
   
   const today = new Date().toISOString().split('T')[0];
   
