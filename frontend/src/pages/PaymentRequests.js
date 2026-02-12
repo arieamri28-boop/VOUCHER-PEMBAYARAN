@@ -144,6 +144,56 @@ export default function PaymentRequests() {
     }
   };
 
+  // Bank selection handlers
+  const handleBankSelect = (requestId, requestType, bankType) => {
+    const key = `${requestType}_${requestId}`;
+    setBankSelections(prev => {
+      const newSelections = { ...prev };
+      if (newSelections[key] === bankType) {
+        delete newSelections[key]; // Unselect if same bank clicked
+      } else {
+        newSelections[key] = bankType;
+      }
+      return newSelections;
+    });
+  };
+
+  const getSelectedForBank = (bankType) => {
+    return Object.entries(bankSelections)
+      .filter(([key, bank]) => bank === bankType)
+      .map(([key]) => {
+        const [type, id] = key.split('_');
+        return { request_id: id, request_type: type, bank_type: bankType };
+      });
+  };
+
+  const handleProcessToBank = async (bankType) => {
+    const selections = getSelectedForBank(bankType);
+    if (selections.length === 0) {
+      toast.error(`Pilih transaksi untuk ${bankType} terlebih dahulu`);
+      return;
+    }
+
+    setProcessingBank(true);
+    try {
+      await axios.post(`${API_URL}/bank-process/select`, selections);
+      toast.success(`${selections.length} transaksi berhasil dikirim ke Proses Bank ${bankType}`);
+      // Clear selections for this bank
+      setBankSelections(prev => {
+        const newSelections = { ...prev };
+        Object.keys(newSelections).forEach(key => {
+          if (newSelections[key] === bankType) delete newSelections[key];
+        });
+        return newSelections;
+      });
+      fetchData();
+    } catch (error) {
+      toast.error('Gagal memproses ke bank');
+    } finally {
+      setProcessingBank(false);
+    }
+  };
+
   // Calculate invoice age (umur hutang) in days
   const getUmurHutang = (invoiceDate) => {
     if (!invoiceDate) return 0;
