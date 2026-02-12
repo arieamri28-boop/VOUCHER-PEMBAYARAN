@@ -1195,7 +1195,11 @@ async def create_invoice_full(invoice_data: InvoiceFullCreate, current_user: Use
     doc['created_at'] = doc['created_at'].isoformat()
     doc['updated_at'] = doc['updated_at'].isoformat()
     await db.invoices_full.insert_one(doc)
-    return invoice
+    
+    # Return the created invoice with the correct manual date
+    doc.pop('_id', None)
+    doc['invoice_date'] = datetime.fromisoformat(invoice_date) if isinstance(invoice_date, str) else invoice_date
+    return InvoiceFull(**doc)
 
 @api_router.get("/invoices-full", response_model=List[InvoiceFull])
 async def get_invoices_full(current_user: User = Depends(get_current_user)):
