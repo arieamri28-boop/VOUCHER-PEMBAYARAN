@@ -493,6 +493,18 @@ export default function PaymentRequests() {
                                 </Button>
                               </>
                             )}
+                            {/* Admin Delete Button for Legacy Requests */}
+                            {user?.role === 'admin' && (
+                              <Button
+                                size="sm"
+                                variant="destructive"
+                                onClick={() => openDeleteDialog(request, 'payment_request')}
+                                data-testid={`delete-legacy-request-${request.id}`}
+                                title="Hapus Request"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            )}
                           </div>
                         </td>
                       </tr>
