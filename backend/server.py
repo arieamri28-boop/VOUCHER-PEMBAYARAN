@@ -281,6 +281,7 @@ class InvoiceFullCreate(BaseModel):
     has_ppn: bool = False
     ppn_percentage: float = 0
     notes: Optional[str] = None
+    invoice_date: Optional[str] = None  # Manual invoice date
 
 class InvoiceFullUpdate(BaseModel):
     supplier_id: Optional[str] = None
@@ -293,6 +294,7 @@ class InvoiceFullUpdate(BaseModel):
     items: Optional[List[dict]] = None
     has_ppn: Optional[bool] = None
     ppn_percentage: Optional[float] = None
+    invoice_date: Optional[str] = None  # Manual invoice date
     notes: Optional[str] = None
 
 class PaymentRequest(BaseModel):
