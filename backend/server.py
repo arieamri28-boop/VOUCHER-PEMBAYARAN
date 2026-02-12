@@ -817,6 +817,12 @@ async def get_purchase_orders(current_user: User = Depends(get_current_user)):
     query = {}
     if current_user.role == "purchasing":
         query = {"created_by": current_user.id}
+    elif current_user.role == "gudang":
+        # Gudang: show all except those already submitted to invoice
+        query = {"submitted_to_invoice": {"$ne": True}}
+    elif current_user.role == "account_payable":
+        # AP: show all POs (read-only)
+        query = {}
     pos = await db.purchase_orders.find(query, {"_id": 0}).to_list(1000)
     for po in pos:
         if isinstance(po.get('po_date'), str):
