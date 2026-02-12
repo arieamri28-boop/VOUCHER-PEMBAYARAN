@@ -270,6 +270,17 @@ class InvoiceFull(BaseModel):
     created_by: str
     created_by_name: str
     notes: Optional[str] = None
+    # Tracking from PO
+    po_id: Optional[str] = None
+    po_number: Optional[str] = None
+    submitted_from_po_at: Optional[str] = None
+    submitted_from_po_by: Optional[str] = None
+    submitted_from_po_by_name: Optional[str] = None
+    # Tracking to Payment Request
+    submitted_to_payment: bool = False
+    submitted_to_payment_at: Optional[str] = None
+    submitted_to_payment_by: Optional[str] = None
+    submitted_to_payment_by_name: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
