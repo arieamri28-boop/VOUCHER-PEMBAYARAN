@@ -951,11 +951,16 @@ export default function Invoices() {
                           Status <SortIcon field="status" />
                         </div>
                       </th>
+                      <th className="px-4 py-3 text-sm font-semibold">Umur Hutang</th>
+                      <th className="px-4 py-3 text-sm font-semibold">Submit dari PO</th>
                       <th className="px-4 py-3 text-sm font-semibold">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {getSortedInvoices().map((invoice) => (
+                    {getSortedInvoices().map((invoice) => {
+                      const umurHari = getUmurHutang(invoice.invoice_date);
+                      const umurBadge = getUmurBadge(umurHari);
+                      return (
                       <tr key={invoice.id} className="border-b hover:bg-slate-50" data-testid={`invoice-row-${invoice.id}`}>
                         <td className="px-4 py-3 font-mono text-sm font-semibold">{invoice.invoice_number}</td>
                         <td className="px-4 py-3 text-sm">{new Date(invoice.invoice_date).toLocaleDateString('id-ID')}</td>
@@ -964,7 +969,23 @@ export default function Invoices() {
                         <td className="px-4 py-3 font-mono">Rp {invoice.total_amount.toLocaleString('id-ID')}</td>
                         <td className="px-4 py-3"><StatusBadge status={invoice.status} /></td>
                         <td className="px-4 py-3">
-                          <div className="flex gap-2">
+                          <span className={`px-2 py-1 rounded text-xs ${umurBadge.color}`} title={umurBadge.status}>
+                            {umurBadge.label}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-xs">
+                          {invoice.submitted_from_po_at ? (
+                            <div className="space-y-0.5">
+                              <div className="font-mono">{new Date(invoice.submitted_from_po_at).toLocaleDateString('id-ID')}</div>
+                              <div className="text-slate-500">{new Date(invoice.submitted_from_po_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</div>
+                              <div className="text-slate-400 truncate max-w-[100px]" title={invoice.submitted_from_po_by_name}>{invoice.submitted_from_po_by_name}</div>
+                            </div>
+                          ) : (
+                            <span className="text-slate-400">-</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex gap-2 flex-wrap">
                             <Button
                               size="sm"
                               variant="outline"
@@ -1006,10 +1027,23 @@ export default function Invoices() {
                                 </Button>
                               </>
                             )}
+                            {/* Siap Proses button for AP users */}
+                            {invoice.status === 'submitted' && ['account_payable', 'admin'].includes(user?.role) && (
+                              <Button
+                                size="sm"
+                                className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                                onClick={() => handleSubmitToPayment(invoice.id)}
+                                data-testid={`siap-proses-${invoice.id}`}
+                                title="Siap Proses - Pindahkan ke Payment Request"
+                              >
+                                <CheckCircle className="h-4 w-4 mr-1" />
+                                <span className="text-xs">Siap Proses</span>
+                              </Button>
+                            )}
                           </div>
                         </td>
                       </tr>
-                    ))}
+                    )})}
                   </tbody>
                 </table>
               </div>
