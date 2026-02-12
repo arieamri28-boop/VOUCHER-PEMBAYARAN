@@ -164,6 +164,10 @@ export default function Invoices() {
   const handleCreate = async (e) => {
     e.preventDefault();
     
+    if (!formData.invoice_number.trim()) {
+      toast.error('Masukkan nomor invoice');
+      return;
+    }
     if (!formData.supplier_id) {
       toast.error('Pilih supplier terlebih dahulu');
       return;
@@ -182,6 +186,7 @@ export default function Invoices() {
     try {
       const submitData = {
         ...formData,
+        invoice_number: formData.invoice_number.trim().toUpperCase(),
         alamat_pengiriman: validAddresses,
         items: formData.items.map(item => ({
           name: item.name,
