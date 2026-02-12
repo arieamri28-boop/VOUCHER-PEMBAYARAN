@@ -9,7 +9,7 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
 import axios from 'axios';
-import { Plus, Eye, CheckCircle, XCircle } from 'lucide-react';
+import { Plus, Eye, CheckCircle, XCircle, RefreshCw, CreditCard } from 'lucide-react';
 import { toast } from 'sonner';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL + '/api';
@@ -17,11 +17,14 @@ const API_URL = process.env.REACT_APP_BACKEND_URL + '/api';
 export default function PaymentRequests() {
   const { user } = useAuth();
   const [requests, setRequests] = useState([]);
+  const [invoicesProsesBayar, setInvoicesProsesBayar] = useState([]);
   const [invoices, setInvoices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
   const [selectedRequest, setSelectedRequest] = useState(null);
+  const [selectedInvoice, setSelectedInvoice] = useState(null);
   const [showDetail, setShowDetail] = useState(false);
+  const [showInvoiceDetail, setShowInvoiceDetail] = useState(false);
   const [showApproval, setShowApproval] = useState(false);
   const [approvalAction, setApprovalAction] = useState('approve');
   const [rejectionReason, setRejectionReason] = useState('');
@@ -33,29 +36,32 @@ export default function PaymentRequests() {
   });
 
   useEffect(() => {
-    fetchRequests();
-    if (user?.role === 'account_payable') {
-      fetchInvoices();
-    }
-  }, []);
+    fetchData();
+  }, [user?.role]);
 
-  const fetchRequests = async () => {
+  const fetchData = async () => {
+    setLoading(true);
     try {
-      const response = await axios.get(`${API_URL}/payment-requests`);
-      setRequests(response.data);
+      // Fetch payment requests
+      const requestsRes = await axios.get(`${API_URL}/payment-requests`);
+      setRequests(requestsRes.data);
+      
+      // For AP user, fetch invoices with proses_bayar status
+      if (user?.role === 'account_payable' || user?.role === 'admin') {
+        const invoicesRes = await axios.get(`${API_URL}/invoices-full/proses-bayar`);
+        setInvoicesProsesBayar(invoicesRes.data);
+      }
+      
+      // Fetch submitted invoices for creating payment requests (for internal users)
+      if (user?.role === 'internal') {
+        const submittedInvoicesRes = await axios.get(`${API_URL}/invoices`);
+        setInvoices(submittedInvoicesRes.data.filter(inv => inv.status === 'submitted'));
+      }
     } catch (error) {
-      toast.error('Gagal memuat payment requests');
+      console.error('Failed to fetch data:', error);
+      toast.error('Gagal memuat data');
     } finally {
       setLoading(false);
-    }
-  };
-
-  const fetchInvoices = async () => {
-    try {
-      const response = await axios.get(`${API_URL}/invoices`);
-      setInvoices(response.data.filter(inv => inv.status === 'submitted'));
-    } catch (error) {
-      console.error('Failed to fetch invoices');
     }
   };
 
@@ -88,7 +94,7 @@ export default function PaymentRequests() {
       toast.success('Payment request berhasil dibuat!');
       setShowCreate(false);
       setFormData({ request_type: 'invoice', invoice_id: '', description: '', amount: 0 });
-      fetchRequests();
+      fetchData();
     } catch (error) {
       toast.error(error.response?.data?.detail || 'Gagal membuat payment request');
     }
@@ -103,9 +109,30 @@ export default function PaymentRequests() {
       toast.success(`Payment request ${approvalAction === 'approve' ? 'disetujui' : 'ditolak'}!`);
       setShowApproval(false);
       setRejectionReason('');
-      fetchRequests();
+      fetchData();
     } catch (error) {
       toast.error('Gagal memproses approval');
+    }
+  };
+
+  // Calculate invoice age (umur hutang) in days
+  const getUmurHutang = (invoiceDate) => {
+    if (!invoiceDate) return 0;
+    const invDate = new Date(invoiceDate);
+    const now = new Date();
+    const diffTime = now - invDate;
+    const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+    return diffDays;
+  };
+
+  // Get umur hutang badge color
+  const getUmurBadge = (days) => {
+    if (days <= 7) {
+      return { label: `${days} hari`, color: 'bg-green-100 text-green-700', status: 'DALAM BATAS' };
+    } else if (days <= 14) {
+      return { label: `${days} hari`, color: 'bg-amber-100 text-amber-700', status: 'PEMANTAUAN' };
+    } else {
+      return { label: `${days} hari`, color: 'bg-red-100 text-red-700 font-bold', status: 'LEWAT BATAS' };
     }
   };
 
@@ -124,96 +151,158 @@ export default function PaymentRequests() {
       <div className="space-y-6" data-testid="payment-requests-page">
         <div className="flex items-center justify-between">
           <h1 className="text-3xl font-bold" style={{ fontFamily: 'Manrope, sans-serif' }}>Payment Requests</h1>
-          {['account_payable', 'internal'].includes(user?.role) && (
-            <Dialog open={showCreate} onOpenChange={setShowCreate}>
-              <DialogTrigger asChild>
-                <Button
-                  data-testid="create-payment-request-button"
-                  className={user?.role === 'account_payable' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-purple-600 hover:bg-purple-700'}
-                >
-                  <Plus className="mr-2 h-4 w-4" /> Buat Payment Request
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="max-w-lg">
-                <DialogHeader>
-                  <DialogTitle>Buat Payment Request Baru</DialogTitle>
-                  <p className="text-sm text-slate-600">Ajukan pembayaran baru</p>
-                </DialogHeader>
-                <form onSubmit={handleCreate} className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="type">Tipe Request</Label>
-                    <select
-                      id="type"
-                      data-testid="request-type-select"
-                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                      value={formData.request_type}
-                      onChange={(e) => setFormData({ ...formData, request_type: e.target.value, invoice_id: '', description: '', amount: 0 })}
-                    >
-                      <option value="invoice">Dari Invoice</option>
-                      <option value="internal">Internal (Non-Invoice)</option>
-                    </select>
-                  </div>
-
-                  {formData.request_type === 'invoice' && user?.role === 'account_payable' && (
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={fetchData} data-testid="refresh-button">
+              <RefreshCw className="h-4 w-4 mr-2" /> Refresh
+            </Button>
+            {/* Only internal users can create manual payment requests */}
+            {user?.role === 'internal' && (
+              <Dialog open={showCreate} onOpenChange={setShowCreate}>
+                <DialogTrigger asChild>
+                  <Button
+                    data-testid="create-payment-request-button"
+                    className="bg-purple-600 hover:bg-purple-700"
+                  >
+                    <Plus className="mr-2 h-4 w-4" /> Buat Payment Request
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="max-w-lg">
+                  <DialogHeader>
+                    <DialogTitle>Buat Payment Request Baru</DialogTitle>
+                    <p className="text-sm text-slate-600">Ajukan pembayaran baru</p>
+                  </DialogHeader>
+                  <form onSubmit={handleCreate} className="space-y-4">
                     <div className="space-y-2">
-                      <Label htmlFor="invoice">Pilih Invoice</Label>
+                      <Label htmlFor="type">Tipe Request</Label>
                       <select
-                        id="invoice"
-                        data-testid="invoice-select"
+                        id="type"
+                        data-testid="request-type-select"
                         className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                        value={formData.invoice_id}
-                        onChange={handleInvoiceSelect}
-                        required
+                        value={formData.request_type}
+                        onChange={(e) => setFormData({ ...formData, request_type: e.target.value, invoice_id: '', description: '', amount: 0 })}
                       >
-                        <option value="">-- Pilih Invoice --</option>
-                        {invoices.map(inv => (
-                          <option key={inv.id} value={inv.id}>
-                            {inv.invoice_number} - Rp {inv.total_amount.toLocaleString('id-ID')}
-                          </option>
-                        ))}
+                        <option value="internal">Internal (Non-Invoice)</option>
                       </select>
                     </div>
-                  )}
 
-                  <div className="space-y-2">
-                    <Label htmlFor="description">Deskripsi</Label>
-                    <textarea
-                      id="description"
-                      data-testid="request-description-input"
-                      className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                      value={formData.description}
-                      onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                      required
-                      disabled={formData.request_type === 'invoice' && !!formData.invoice_id}
-                    />
-                  </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="description">Deskripsi</Label>
+                      <textarea
+                        id="description"
+                        data-testid="request-description-input"
+                        className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                        value={formData.description}
+                        onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                        required
+                      />
+                    </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="amount">Amount (Rp)</Label>
-                    <Input
-                      id="amount"
-                      data-testid="request-amount-input"
-                      type="number"
-                      min="0"
-                      value={formData.amount}
-                      onChange={(e) => setFormData({ ...formData, amount: parseFloat(e.target.value) || 0 })}
-                      required
-                      disabled={formData.request_type === 'invoice' && !!formData.invoice_id}
-                    />
-                  </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="amount">Amount (Rp)</Label>
+                      <Input
+                        id="amount"
+                        data-testid="request-amount-input"
+                        type="number"
+                        min="0"
+                        value={formData.amount}
+                        onChange={(e) => setFormData({ ...formData, amount: parseFloat(e.target.value) || 0 })}
+                        required
+                      />
+                    </div>
 
-                  <Button type="submit" className="w-full" data-testid="submit-payment-request-button">
-                    Ajukan Payment Request
-                  </Button>
-                </form>
-              </DialogContent>
-            </Dialog>
-          )}
+                    <Button type="submit" className="w-full" data-testid="submit-payment-request-button">
+                      Ajukan Payment Request
+                    </Button>
+                  </form>
+                </DialogContent>
+              </Dialog>
+            )}
+          </div>
         </div>
 
+        {/* Invoices Proses Bayar Section - For AP users */}
+        {(user?.role === 'account_payable' || user?.role === 'admin') && (
+          <Card className="border-l-4 border-l-indigo-500">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <CreditCard className="h-5 w-5 text-indigo-600" />
+                Invoice Proses Bayar
+              </CardTitle>
+              <p className="text-sm text-slate-500">Invoice yang sudah siap diproses pembayarannya</p>
+            </CardHeader>
+            <CardContent>
+              {invoicesProsesBayar.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full">
+                    <thead>
+                      <tr className="bg-slate-50 text-left">
+                        <th className="px-4 py-3 text-sm font-semibold">Invoice Number</th>
+                        <th className="px-4 py-3 text-sm font-semibold">Tanggal Invoice</th>
+                        <th className="px-4 py-3 text-sm font-semibold">Supplier</th>
+                        <th className="px-4 py-3 text-sm font-semibold">Perusahaan</th>
+                        <th className="px-4 py-3 text-sm font-semibold">Total</th>
+                        <th className="px-4 py-3 text-sm font-semibold">Status</th>
+                        <th className="px-4 py-3 text-sm font-semibold">Umur Hutang</th>
+                        <th className="px-4 py-3 text-sm font-semibold">Siap Proses</th>
+                        <th className="px-4 py-3 text-sm font-semibold">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {invoicesProsesBayar.map((invoice) => {
+                        const umurHari = getUmurHutang(invoice.invoice_date);
+                        const umurBadge = getUmurBadge(umurHari);
+                        return (
+                          <tr key={invoice.id} className="border-b hover:bg-slate-50" data-testid={`proses-bayar-row-${invoice.id}`}>
+                            <td className="px-4 py-3 font-mono text-sm font-semibold">{invoice.invoice_number}</td>
+                            <td className="px-4 py-3 text-sm">{new Date(invoice.invoice_date).toLocaleDateString('id-ID')}</td>
+                            <td className="px-4 py-3">{invoice.supplier_name}</td>
+                            <td className="px-4 py-3">{invoice.company_name || '-'}</td>
+                            <td className="px-4 py-3 font-mono">Rp {invoice.total_amount?.toLocaleString('id-ID')}</td>
+                            <td className="px-4 py-3"><StatusBadge status={invoice.status} /></td>
+                            <td className="px-4 py-3">
+                              <span className={`px-2 py-1 rounded text-xs ${umurBadge.color}`} title={umurBadge.status}>
+                                {umurBadge.label}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-xs">
+                              {invoice.submitted_to_payment_at ? (
+                                <div className="space-y-0.5">
+                                  <div className="font-mono">{new Date(invoice.submitted_to_payment_at).toLocaleDateString('id-ID')}</div>
+                                  <div className="text-slate-500">{new Date(invoice.submitted_to_payment_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</div>
+                                  <div className="text-slate-400 truncate max-w-[100px]" title={invoice.submitted_to_payment_by_name}>{invoice.submitted_to_payment_by_name}</div>
+                                </div>
+                              ) : (
+                                <span className="text-slate-400">-</span>
+                              )}
+                            </td>
+                            <td className="px-4 py-3">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => { setSelectedInvoice(invoice); setShowInvoiceDetail(true); }}
+                                data-testid={`view-proses-bayar-${invoice.id}`}
+                              >
+                                <Eye className="h-4 w-4" />
+                              </Button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="text-slate-500 text-center py-8">Belum ada invoice yang siap diproses</p>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Payment Requests from Internal users */}
         <Card>
           <CardHeader>
-            <CardTitle>Daftar Payment Requests</CardTitle>
+            <CardTitle>Daftar Payment Requests (Internal)</CardTitle>
+            <p className="text-sm text-slate-500">Payment request dari user Internal</p>
           </CardHeader>
           <CardContent>
             {requests.length > 0 ? (
@@ -289,6 +378,92 @@ export default function PaymentRequests() {
             )}
           </CardContent>
         </Card>
+
+        {/* Invoice Detail Dialog */}
+        <Dialog open={showInvoiceDetail} onOpenChange={setShowInvoiceDetail}>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle>Detail Invoice Proses Bayar</DialogTitle>
+              <p className="text-sm text-slate-600">Informasi lengkap invoice</p>
+            </DialogHeader>
+            {selectedInvoice && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <p className="text-sm text-slate-600">Invoice Number</p>
+                    <p className="font-mono font-semibold">{selectedInvoice.invoice_number}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-slate-600">Tanggal Invoice</p>
+                    <p className="font-semibold">{new Date(selectedInvoice.invoice_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-slate-600">Supplier</p>
+                    <p className="font-semibold">{selectedInvoice.supplier_name}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-slate-600">Perusahaan</p>
+                    <p className="font-semibold">{selectedInvoice.company_name || '-'}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-slate-600">Status</p>
+                    <StatusBadge status={selectedInvoice.status} />
+                  </div>
+                  <div>
+                    <p className="text-sm text-slate-600">Total Amount</p>
+                    <p className="font-mono font-semibold text-lg">Rp {selectedInvoice.total_amount?.toLocaleString('id-ID')}</p>
+                  </div>
+                </div>
+
+                {selectedInvoice.po_number && (
+                  <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">
+                    <p className="text-sm font-semibold text-blue-700">Dari PO</p>
+                    <p className="font-mono">{selectedInvoice.po_number}</p>
+                  </div>
+                )}
+
+                {selectedInvoice.submitted_to_payment_at && (
+                  <div className="bg-indigo-50 p-4 rounded-lg border border-indigo-200">
+                    <p className="text-sm font-semibold text-indigo-700">Siap Proses</p>
+                    <p className="text-sm">
+                      {new Date(selectedInvoice.submitted_to_payment_at).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} - {new Date(selectedInvoice.submitted_to_payment_at).toLocaleTimeString('id-ID')}
+                    </p>
+                    <p className="text-sm text-slate-600">oleh {selectedInvoice.submitted_to_payment_by_name}</p>
+                  </div>
+                )}
+
+                {/* Items Table */}
+                {selectedInvoice.items && selectedInvoice.items.length > 0 && (
+                  <div>
+                    <p className="text-sm font-semibold text-slate-700 mb-2">Items</p>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm">
+                        <thead>
+                          <tr className="bg-slate-100">
+                            <th className="px-3 py-2 text-left">Item</th>
+                            <th className="px-3 py-2 text-right">Qty</th>
+                            <th className="px-3 py-2 text-right">Harga</th>
+                            <th className="px-3 py-2 text-right">Subtotal</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {selectedInvoice.items.map((item, idx) => (
+                            <tr key={idx} className="border-b">
+                              <td className="px-3 py-2">{item.name}</td>
+                              <td className="px-3 py-2 text-right">{item.quantity} {item.satuan}</td>
+                              <td className="px-3 py-2 text-right font-mono">Rp {item.unit_price?.toLocaleString('id-ID')}</td>
+                              <td className="px-3 py-2 text-right font-mono">Rp {(item.quantity * item.unit_price)?.toLocaleString('id-ID')}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
 
         <Dialog open={showDetail} onOpenChange={setShowDetail}>
           <DialogContent className="max-w-2xl">
