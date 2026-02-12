@@ -200,6 +200,34 @@ export default function PaymentRequests() {
     }
   };
 
+  // Admin delete functions
+  const openDeleteDialog = (item, type) => {
+    setItemToDelete(item);
+    setDeleteType(type);
+    setDeleteDialogOpen(true);
+  };
+
+  const handleDelete = async (reason) => {
+    if (!itemToDelete || !deleteType) return;
+    
+    setDeleteLoading(true);
+    try {
+      await axios.delete(`${API_URL}/admin/transactions/${deleteType}/${itemToDelete.id}`, {
+        data: { reason }
+      });
+      const itemNumber = itemToDelete.request_number || itemToDelete.invoice_number;
+      toast.success(`${itemNumber} berhasil dihapus`);
+      setDeleteDialogOpen(false);
+      setItemToDelete(null);
+      setDeleteType('');
+      fetchData();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Gagal menghapus data');
+    } finally {
+      setDeleteLoading(false);
+    }
+  };
+
   // Calculate invoice age (umur hutang) in days
   const getUmurHutang = (invoiceDate) => {
     if (!invoiceDate) return 0;
