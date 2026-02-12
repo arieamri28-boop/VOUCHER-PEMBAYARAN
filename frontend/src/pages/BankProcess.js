@@ -353,6 +353,17 @@ export default function BankProcess() {
             </TabsContent>
           </Tabs>
         )}
+
+        {/* Delete Confirmation Dialog */}
+        <DeleteConfirmDialog
+          open={deleteDialogOpen}
+          onOpenChange={setDeleteDialogOpen}
+          onConfirm={handleDelete}
+          title="Hapus Data Bank Process"
+          description="Apakah Anda yakin ingin menghapus data ini? Tindakan ini tidak dapat dibatalkan dan akan dicatat dalam log penghapusan."
+          itemName={itemToDelete ? `${itemToDelete.request_number} - ${itemToDelete.penerima_nama} - Rp ${formatCurrency(itemToDelete.nilai_pengajuan)}` : ''}
+          loading={deleteLoading}
+        />
       </div>
     </Layout>
   );
