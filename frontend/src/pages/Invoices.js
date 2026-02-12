@@ -13,7 +13,7 @@ import { Checkbox } from '../components/ui/checkbox';
 import { Calendar } from '../components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';
 import axios from 'axios';
-import { Plus, Eye, Send, Trash2, Calendar as CalendarIcon, RefreshCw, Pencil, Printer } from 'lucide-react';
+import { Plus, Eye, Send, Trash2, Calendar as CalendarIcon, RefreshCw, Pencil, Printer, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { id } from 'date-fns/locale';
@@ -100,6 +100,55 @@ export default function Invoices() {
     } catch (error) {
       console.error('Failed to fetch companies:', error);
     }
+  };
+
+  // Sorting function
+  const handleSort = (field) => {
+    if (sortField === field) {
+      setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+  };
+
+  // Get sorted invoices
+  const getSortedInvoices = () => {
+    return [...invoices].sort((a, b) => {
+      let aVal, bVal;
+      switch (sortField) {
+        case 'invoice_date':
+          aVal = new Date(a.invoice_date);
+          bVal = new Date(b.invoice_date);
+          break;
+        case 'supplier_name':
+          aVal = (a.supplier_name || '').toLowerCase();
+          bVal = (b.supplier_name || '').toLowerCase();
+          break;
+        case 'company_name':
+          aVal = (a.company_name || '').toLowerCase();
+          bVal = (b.company_name || '').toLowerCase();
+          break;
+        case 'status':
+          aVal = a.status || '';
+          bVal = b.status || '';
+          break;
+        default:
+          aVal = a[sortField];
+          bVal = b[sortField];
+      }
+      if (aVal < bVal) return sortDirection === 'asc' ? -1 : 1;
+      if (aVal > bVal) return sortDirection === 'asc' ? 1 : -1;
+      return 0;
+    });
+  };
+
+  // Sort icon component
+  const SortIcon = ({ field }) => {
+    if (sortField !== field) return <ArrowUpDown className="h-4 w-4 text-slate-400" />;
+    return sortDirection === 'asc' ? 
+      <ArrowUp className="h-4 w-4 text-orange-600" /> : 
+      <ArrowDown className="h-4 w-4 text-orange-600" />;
   };
 
   const handleAddItem = () => {
