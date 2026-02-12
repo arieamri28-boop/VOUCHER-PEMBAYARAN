@@ -430,8 +430,26 @@ export default function Invoices() {
   // Form component (reusable for create and edit)
   const renderForm = (isEdit = false) => (
     <form onSubmit={isEdit ? handleEdit : handleCreate} className="space-y-4">
-      {/* Invoice Date - Auto-filled */}
+      {/* Invoice Number & Date */}
       <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Label>Nomor Invoice *</Label>
+          {isEdit ? (
+            <div className="flex items-center gap-2 px-3 py-2 border rounded-md bg-slate-50">
+              <span className="text-sm font-mono">{selectedInvoice?.invoice_number}</span>
+            </div>
+          ) : (
+            <Input
+              value={formData.invoice_number}
+              onChange={(e) => setFormData({ ...formData, invoice_number: e.target.value.toUpperCase() })}
+              placeholder="MASUKKAN NOMOR INVOICE"
+              style={{ textTransform: 'uppercase' }}
+              className="font-mono"
+              required
+            />
+          )}
+          <p className="text-xs text-slate-500">{isEdit ? 'Nomor Invoice tidak dapat diubah' : 'Masukkan nomor invoice secara manual'}</p>
+        </div>
         <div className="space-y-2">
           <Label>Tanggal Invoice</Label>
           <div className="flex items-center gap-2 px-3 py-2 border rounded-md bg-slate-50">
@@ -439,13 +457,6 @@ export default function Invoices() {
             <span className="text-sm">{new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
           </div>
           <p className="text-xs text-slate-500">Otomatis terisi tanggal hari ini</p>
-        </div>
-        <div className="space-y-2">
-          <Label>Nomor Invoice</Label>
-          <div className="flex items-center gap-2 px-3 py-2 border rounded-md bg-slate-50">
-            <span className="text-sm font-mono">{isEdit && selectedInvoice ? selectedInvoice.invoice_number : 'Auto-generated'}</span>
-          </div>
-          <p className="text-xs text-slate-500">{isEdit ? 'Nomor Invoice tidak dapat diubah' : 'Nomor Invoice akan di-generate otomatis'}</p>
         </div>
       </div>
 
