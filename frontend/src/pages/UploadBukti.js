@@ -69,6 +69,31 @@ export default function UploadBukti() {
     toast.info(`Fitur kirim ${type === 'email' ? 'Email' : 'WhatsApp'} akan segera tersedia`);
   };
 
+  // Admin delete functions
+  const openDeleteDialog = (item) => {
+    setItemToDelete(item);
+    setDeleteDialogOpen(true);
+  };
+
+  const handleDelete = async (reason) => {
+    if (!itemToDelete) return;
+    
+    setDeleteLoading(true);
+    try {
+      await axios.delete(`${API_URL}/admin/transactions/bank_process/${itemToDelete.id}`, {
+        data: { reason }
+      });
+      toast.success(`${itemToDelete.request_number} berhasil dihapus`);
+      setDeleteDialogOpen(false);
+      setItemToDelete(null);
+      fetchItems();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Gagal menghapus data');
+    } finally {
+      setDeleteLoading(false);
+    }
+  };
+
   const formatCurrency = (value) => {
     return new Intl.NumberFormat('id-ID').format(value || 0);
   };
