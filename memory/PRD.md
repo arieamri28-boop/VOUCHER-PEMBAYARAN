@@ -76,8 +76,19 @@ Aplikasi multi-user billing dan payment dengan fitur Purchase Order (PO) creatio
 ## Data Flow
 
 ```
-PO (Gudang) → Submit Invoice → Invoice (AP) → Siap Proses → Payment Request
+PO (Gudang) → Submit Invoice → Invoice (AP) → Siap Proses → Payment Request (Proses Bayar)
 ```
+
+**Flow AP User:**
+1. Login sebagai AP
+2. Dashboard menampilkan monitoring Umur Hutang
+3. Menu Invoices menampilkan invoice status "Submitted" (bukan draft)
+4. Klik tombol "Siap Proses" → Invoice pindah ke Payment Request dengan status "Proses Bayar"
+5. Menu Payment Request menampilkan daftar invoice yang siap diproses
+
+**Catatan:**
+- AP user TIDAK bisa membuat payment request manual
+- AP hanya mengikuti flow dari Invoices → Siap Proses → Payment Request
 
 ## Test Credentials
 - purchasing@test.com / password123
