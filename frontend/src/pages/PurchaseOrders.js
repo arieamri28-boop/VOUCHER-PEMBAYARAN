@@ -279,6 +279,11 @@ export default function PurchaseOrders() {
 
   // Submit partial to AP (create invoice)
   const handleSubmitToAP = async () => {
+    if (!invoiceNumber.trim()) {
+      toast.error('Masukkan nomor invoice');
+      return;
+    }
+
     if (!tanggalTerima) {
       toast.error('Pilih tanggal terima barang');
       return;
@@ -292,6 +297,7 @@ export default function PurchaseOrders() {
 
     try {
       const response = await axios.post(`${API_URL}/purchase-orders/${selectedPO.id}/submit-to-ap`, {
+        invoice_number: invoiceNumber.trim().toUpperCase(),
         tanggal_terima: format(tanggalTerima, 'yyyy-MM-dd'),
         items_to_submit: itemsToSubmit.map(item => ({
           name: item.name,
@@ -305,6 +311,7 @@ export default function PurchaseOrders() {
       toast.success(`Invoice ${response.data.invoice_number} berhasil dibuat dan dikirim ke AP`);
       setShowSubmitToAP(false);
       setShowPartial(false);
+      setInvoiceNumber('');
       fetchPOs();
     } catch (error) {
       toast.error(error.response?.data?.detail || 'Gagal submit ke AP');
