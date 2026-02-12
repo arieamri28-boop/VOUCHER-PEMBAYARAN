@@ -10,6 +10,7 @@ import PurchaseOrders from "./pages/PurchaseOrders";
 import Invoices from "./pages/Invoices";
 import PaymentRequests from "./pages/PaymentRequests";
 import Users from "./pages/Users";
+import InternalPaymentForm from "./pages/InternalPaymentForm";
 import { Toaster } from "sonner";
 
 function ProtectedRoute({ children }) {
@@ -23,6 +24,30 @@ function ProtectedRoute({ children }) {
     return <Navigate to="/login" />;
   }
   
+  // Internal users are redirected to their dedicated form
+  if (user.role === 'internal') {
+    return <Navigate to="/internal-payment" />;
+  }
+  
+  return children;
+}
+
+function InternalRoute({ children }) {
+  const { user, loading } = useAuth();
+  
+  if (loading) {
+    return <div className="flex items-center justify-center h-screen">Loading...</div>;
+  }
+  
+  if (!user) {
+    return <Navigate to="/login" />;
+  }
+  
+  // Only internal users can access this route
+  if (user.role !== 'internal') {
+    return <Navigate to="/" />;
+  }
+  
   return children;
 }
 
@@ -32,6 +57,11 @@ function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/internal-payment" element={
+            <InternalRoute>
+              <InternalPaymentForm />
+            </InternalRoute>
+          } />
           <Route path="/" element={
             <ProtectedRoute>
               <Dashboard />
