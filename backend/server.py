@@ -1262,6 +1262,26 @@ async def get_invoices_full(current_user: User = Depends(get_current_user)):
             inv['updated_at'] = datetime.fromisoformat(inv['updated_at'])
     return invoices
 
+@api_router.get("/invoices-full/proses-bayar")
+async def get_invoices_proses_bayar(current_user: User = Depends(get_current_user)):
+    """Get invoices with status proses_bayar for Payment Request page"""
+    if current_user.role not in ["account_payable", "admin", "approval"]:
+        raise HTTPException(status_code=403, detail="Only AP/admin/approval users can access this")
+    
+    invoices = await db.invoices_full.find({
+        "status": "proses_bayar"
+    }, {"_id": 0}).to_list(1000)
+    
+    for inv in invoices:
+        if isinstance(inv.get('invoice_date'), str):
+            inv['invoice_date'] = datetime.fromisoformat(inv['invoice_date'])
+        if isinstance(inv.get('created_at'), str):
+            inv['created_at'] = datetime.fromisoformat(inv['created_at'])
+        if isinstance(inv.get('updated_at'), str):
+            inv['updated_at'] = datetime.fromisoformat(inv['updated_at'])
+    
+    return invoices
+
 @api_router.get("/invoices-full/{invoice_id}", response_model=InvoiceFull)
 async def get_invoice_full(invoice_id: str, current_user: User = Depends(get_current_user)):
     invoice = await db.invoices_full.find_one({"id": invoice_id}, {"_id": 0})
