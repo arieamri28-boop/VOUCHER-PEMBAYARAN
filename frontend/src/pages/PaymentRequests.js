@@ -462,11 +462,38 @@ export default function PaymentRequests() {
         {(user?.role === 'approval' || user?.role === 'admin') && (
           <Card className="border-l-4 border-l-purple-500">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <FileText className="h-5 w-5 text-purple-600" />
-                Internal Payment Requests
-              </CardTitle>
-              <p className="text-sm text-slate-500">Payment request dari user Internal (Proses Bayar)</p>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <FileText className="h-5 w-5 text-purple-600" />
+                    Internal Payment Requests
+                  </CardTitle>
+                  <p className="text-sm text-slate-500">Payment request dari user Internal (Proses Bayar)</p>
+                </div>
+                {/* Bank Process Buttons */}
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    className="bg-emerald-600 hover:bg-emerald-700"
+                    onClick={() => handleProcessToBank('BSI')}
+                    disabled={processingBank || getSelectedForBank('BSI').length === 0}
+                    data-testid="process-bsi-btn"
+                  >
+                    <Building2 className="h-4 w-4 mr-1" />
+                    Proses BSI ({getSelectedForBank('BSI').length})
+                  </Button>
+                  <Button
+                    size="sm"
+                    className="bg-blue-600 hover:bg-blue-700"
+                    onClick={() => handleProcessToBank('BRI')}
+                    disabled={processingBank || getSelectedForBank('BRI').length === 0}
+                    data-testid="process-bri-btn"
+                  >
+                    <Building2 className="h-4 w-4 mr-1" />
+                    Proses BRI ({getSelectedForBank('BRI').length})
+                  </Button>
+                </div>
+              </div>
             </CardHeader>
             <CardContent>
               {internalRequests.length > 0 ? (
@@ -474,60 +501,104 @@ export default function PaymentRequests() {
                   <table className="w-full">
                     <thead>
                       <tr className="bg-slate-50 text-left">
-                        <th className="px-4 py-3 text-sm font-semibold">Request Number</th>
-                        <th className="px-4 py-3 text-sm font-semibold">Tipe Request</th>
-                        <th className="px-4 py-3 text-sm font-semibold">Perusahaan</th>
-                        <th className="px-4 py-3 text-sm font-semibold">Amount</th>
-                        <th className="px-4 py-3 text-sm font-semibold">Penerima</th>
-                        <th className="px-4 py-3 text-sm font-semibold">Status</th>
-                        <th className="px-4 py-3 text-sm font-semibold">Requested By</th>
-                        <th className="px-4 py-3 text-sm font-semibold">Actions</th>
+                        <th className="px-3 py-3 text-sm font-semibold text-center">
+                          <div className="flex flex-col items-center gap-1">
+                            <span className="text-emerald-600">BSI</span>
+                            <span className="text-blue-600">BRI</span>
+                          </div>
+                        </th>
+                        <th className="px-3 py-3 text-sm font-semibold">Request Number</th>
+                        <th className="px-3 py-3 text-sm font-semibold">Tipe Request</th>
+                        <th className="px-3 py-3 text-sm font-semibold">Perusahaan</th>
+                        <th className="px-3 py-3 text-sm font-semibold">Amount</th>
+                        <th className="px-3 py-3 text-sm font-semibold">Penerima</th>
+                        <th className="px-3 py-3 text-sm font-semibold">Status</th>
+                        <th className="px-3 py-3 text-sm font-semibold">Actions</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {internalRequests.map((request) => (
-                        <tr key={request.id} className="border-b hover:bg-slate-50" data-testid={`internal-request-row-${request.id}`}>
-                          <td className="px-4 py-3 font-mono text-sm font-semibold">{request.request_number}</td>
-                          <td className="px-4 py-3 text-sm">{request.tipe_request}</td>
-                          <td className="px-4 py-3 text-sm">{request.company_name}</td>
-                          <td className="px-4 py-3 font-mono">Rp {request.amount?.toLocaleString('id-ID')}</td>
-                          <td className="px-4 py-3 text-sm">{request.penerima_nama}</td>
-                          <td className="px-4 py-3"><StatusBadge status={request.status} /></td>
-                          <td className="px-4 py-3 text-sm">{request.created_by_name}</td>
-                          <td className="px-4 py-3">
-                            <div className="flex gap-2">
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => { setSelectedInternalRequest(request); setShowInternalDetail(true); }}
-                                data-testid={`view-internal-request-${request.id}`}
-                              >
-                                <Eye className="h-4 w-4" />
-                              </Button>
-                              {user?.role === 'approval' && request.status === 'proses_bayar' && (
-                                <>
-                                  <Button
-                                    size="sm"
-                                    className="bg-emerald-600 hover:bg-emerald-700"
-                                    onClick={() => {
-                                      setSelectedInternalRequest(request);
-                                      setApprovalAction('approve');
-                                      setShowInternalApproval(true);
-                                    }}
-                                    data-testid={`approve-internal-${request.id}`}
-                                  >
-                                    <CheckCircle className="h-4 w-4" />
-                                  </Button>
-                                  <Button
-                                    size="sm"
-                                    variant="destructive"
-                                    onClick={() => {
-                                      setSelectedInternalRequest(request);
-                                      setApprovalAction('reject');
-                                      setShowInternalApproval(true);
-                                    }}
-                                    data-testid={`reject-internal-${request.id}`}
-                                  >
+                      {internalRequests.map((request) => {
+                        const selectionKey = `internal_${request.id}`;
+                        const selectedBank = bankSelections[selectionKey];
+                        const isAlreadyProcessed = request.bank_selected;
+                        
+                        return (
+                          <tr key={request.id} className={`border-b hover:bg-slate-50 ${isAlreadyProcessed ? 'bg-slate-100 opacity-60' : ''}`} data-testid={`internal-request-row-${request.id}`}>
+                            <td className="px-3 py-3">
+                              {!isAlreadyProcessed && request.status === 'proses_bayar' ? (
+                                <div className="flex flex-col items-center gap-2">
+                                  <label className="flex items-center gap-1 cursor-pointer">
+                                    <input
+                                      type="radio"
+                                      name={`bank-${request.id}`}
+                                      checked={selectedBank === 'BSI'}
+                                      onChange={() => handleBankSelect(request.id, 'internal', 'BSI')}
+                                      className="w-4 h-4 text-emerald-600"
+                                      data-testid={`bsi-radio-${request.id}`}
+                                    />
+                                    <span className="text-xs text-emerald-600 font-semibold">BSI</span>
+                                  </label>
+                                  <label className="flex items-center gap-1 cursor-pointer">
+                                    <input
+                                      type="radio"
+                                      name={`bank-${request.id}`}
+                                      checked={selectedBank === 'BRI'}
+                                      onChange={() => handleBankSelect(request.id, 'internal', 'BRI')}
+                                      className="w-4 h-4 text-blue-600"
+                                      data-testid={`bri-radio-${request.id}`}
+                                    />
+                                    <span className="text-xs text-blue-600 font-semibold">BRI</span>
+                                  </label>
+                                </div>
+                              ) : (
+                                <span className={`text-xs font-semibold px-2 py-1 rounded ${
+                                  isAlreadyProcessed === 'BSI' ? 'bg-emerald-100 text-emerald-700' : 
+                                  isAlreadyProcessed === 'BRI' ? 'bg-blue-100 text-blue-700' : 'text-slate-400'
+                                }`}>
+                                  {isAlreadyProcessed || '-'}
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-3 py-3 font-mono text-sm font-semibold">{request.request_number}</td>
+                            <td className="px-3 py-3 text-sm">{request.tipe_request}</td>
+                            <td className="px-3 py-3 text-sm">{request.company_name}</td>
+                            <td className="px-3 py-3 font-mono">Rp {request.amount?.toLocaleString('id-ID')}</td>
+                            <td className="px-3 py-3 text-sm">{request.penerima_nama}</td>
+                            <td className="px-3 py-3"><StatusBadge status={request.status} /></td>
+                            <td className="px-3 py-3">
+                              <div className="flex gap-2">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => { setSelectedInternalRequest(request); setShowInternalDetail(true); }}
+                                  data-testid={`view-internal-request-${request.id}`}
+                                >
+                                  <Eye className="h-4 w-4" />
+                                </Button>
+                                {user?.role === 'approval' && request.status === 'proses_bayar' && !isAlreadyProcessed && (
+                                  <>
+                                    <Button
+                                      size="sm"
+                                      className="bg-emerald-600 hover:bg-emerald-700"
+                                      onClick={() => {
+                                        setSelectedInternalRequest(request);
+                                        setApprovalAction('approve');
+                                        setShowInternalApproval(true);
+                                      }}
+                                      data-testid={`approve-internal-${request.id}`}
+                                    >
+                                      <CheckCircle className="h-4 w-4" />
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      variant="destructive"
+                                      onClick={() => {
+                                        setSelectedInternalRequest(request);
+                                        setApprovalAction('reject');
+                                        setShowInternalApproval(true);
+                                      }}
+                                      data-testid={`reject-internal-${request.id}`}
+                                    >
                                     <XCircle className="h-4 w-4" />
                                   </Button>
                                 </>
