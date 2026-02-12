@@ -1,0 +1,119 @@
+{
+  "summary": "Completed e2e testing of AP Dashboard Umur Hutang features, Invoices Siap Proses button, and Gudang Submit Invoice. All features working correctly per requirements.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {
+        "screen": "Invoices (Gudang)",
+        "issues": ["Console hydration warnings for table structure - <span> inside <tbody>/<tr>. Non-breaking but should be fixed."]
+      }
+    ]
+  },
+  "passed_tests": [
+    "Backend: /api/dashboard/ap endpoint returns 200 for AP users",
+    "Backend: AP dashboard contains umur_hutang with 3 categories (dalam_batas, pemantauan, lewat_batas)",
+    "Backend: Each umur_hutang category has count, total_amount, and data array",
+    "Backend: AP dashboard has summary with total_invoices, total_amount, proses_bayar_count, proses_bayar_amount",
+    "Backend: AP dashboard does NOT contain Top 10 data (po_by_supplier, po_by_company)",
+    "Backend: AP user can list purchase orders (read-only access)",
+    "Backend: AP user can view single PO detail",
+    "Backend: AP invoices list excludes draft status",
+    "Backend: AP invoices list excludes already paid invoices",
+    "Backend: /api/invoices-full/{id}/submit-to-payment endpoint exists",
+    "Backend: submit-to-payment changes invoice status to proses_bayar",
+    "Backend: AP user can submit to payment (200 response)",
+    "Backend: Gudang user cannot submit to payment (403 forbidden)",
+    "Backend: Gudang can list purchase orders",
+    "Backend: Gudang PO list excludes already submitted to invoice POs",
+    "Backend: Invoice model supports submitted_from_po_at field for tracking",
+    "Frontend: AP Dashboard shows Umur Hutang with 3 color-coded categories (green/amber/red)",
+    "Frontend: AP Dashboard shows 'Dalam Batas' (0-7 hari) card - GREEN",
+    "Frontend: AP Dashboard shows 'Pemantauan' (8-14 hari) card - AMBER",
+    "Frontend: AP Dashboard shows 'Lewat Batas' (> 15 hari) card - RED",
+    "Frontend: AP Dashboard does NOT show Top 10 Supplier/Company charts",
+    "Frontend: AP can access Purchase Orders page (read-only)",
+    "Frontend: AP Purchase Orders - No 'Buat PO Baru' button shown",
+    "Frontend: AP Purchase Orders - Only View and Print buttons available",
+    "Frontend: AP Invoices page shows 'Umur Hutang' column",
+    "Frontend: AP Invoices page shows 'Submit dari PO' column",
+    "Frontend: AP Invoices page shows 'Siap Proses' button for submitted invoices",
+    "Frontend: Clicking 'Siap Proses' shows success toast 'Invoice berhasil dipindahkan ke Payment Request'",
+    "Frontend: Invoice removed from AP list after Siap Proses (moved to proses_bayar)",
+    "Frontend: Gudang Purchase Orders shows 'Submit Invoice' buttons (not 'Submit AP')",
+    "Frontend: 'Submit dari PO' column shows date, time, and user name"
+  ],
+  "test_report_links": [
+    "/app/backend/tests/test_ap_dashboard_features.py",
+    "/app/test_reports/pytest/test_ap_dashboard_features.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "React hydration warning in PurchaseOrders.js - <span> elements wrapping <tr> inside <tbody>. Should use Fragment or proper table structure."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_ap_dashboard_features.py"
+  ],
+  "success_rate": {
+    "backend": "100% - 17/17 tests passed",
+    "frontend": "100% - All features verified working"
+  },
+  "test_credentials": {
+    "ap_user": {
+      "email": "ap@test.com",
+      "password": "password123",
+      "role": "account_payable"
+    },
+    "gudang_user": {
+      "email": "gudang@test.com",
+      "password": "password123",
+      "role": "gudang"
+    }
+  },
+  "seed_data_creation": "Created TEST-INV-FROM-PO-* invoice via submit-to-ap to verify timestamp tracking",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "All AP/Gudang features verified. AP Dashboard uses /api/dashboard/ap endpoint with umur_hutang. Siap Proses button calls PATCH /api/invoices-full/{id}/submit-to-payment. Submit Invoice on PO page calls POST /api/purchase-orders/{id}/submit-to-ap.",
+  "features_verified": {
+    "ap_dashboard_umur_hutang": {
+      "status": "PASSED",
+      "details": "3 categories with color coding: DALAM BATAS (green, 0-7 days), PEMANTAUAN (amber, 8-14 days), LEWAT BATAS (red, >15 days)"
+    },
+    "ap_dashboard_no_top10": {
+      "status": "PASSED",
+      "details": "AP Dashboard does NOT show Top 10 Supplier/Company charts - only shows Umur Hutang monitoring"
+    },
+    "ap_purchase_orders_readonly": {
+      "status": "PASSED",
+      "details": "AP can access PO list (all POs visible), no Create/Edit/Submit buttons, only View/Print"
+    },
+    "ap_invoices_no_draft": {
+      "status": "PASSED",
+      "details": "AP Invoices page excludes draft invoices, only shows submitted invoices awaiting processing"
+    },
+    "siap_proses_button": {
+      "status": "PASSED",
+      "details": "Button visible for AP users on submitted invoices, clicking changes status to proses_bayar"
+    },
+    "gudang_submit_invoice_button": {
+      "status": "PASSED",
+      "details": "Gudang sees 'Submit Invoice' button on confirmed POs (not 'Submit AP')"
+    },
+    "umur_hutang_column": {
+      "status": "PASSED",
+      "details": "Column shows invoice age in days with color coding"
+    },
+    "submit_dari_po_column": {
+      "status": "PASSED",
+      "details": "Column shows date (12/2/2026), time (04.43), and user name (GUDANG USER)"
+    }
+  },
+  "mocked_apis": {
+    "has_mocked_apis": true,
+    "mocked_apis_list": ["Email notification (SendGrid)", "WhatsApp notification"]
+  }
+}
