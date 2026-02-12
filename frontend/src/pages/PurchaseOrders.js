@@ -1667,9 +1667,21 @@ export default function PurchaseOrders() {
                       <p className="text-red-700 font-semibold">Apakah Anda yakin ingin me-reject PO ini?</p>
                       <p className="text-sm text-red-600 mt-1">Tidak ada Tanda Terima Barang yang akan dibuat.</p>
                     </div>
+                    
+                    <div className="space-y-2">
+                      <Label>Alasan Reject *</Label>
+                      <textarea
+                        className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm uppercase"
+                        value={alasanReject}
+                        onChange={(e) => setAlasanReject(e.target.value.toUpperCase())}
+                        placeholder="MASUKKAN ALASAN REJECT..."
+                        required
+                      />
+                    </div>
+
                     <div className="flex gap-2 justify-end">
-                      <Button variant="outline" onClick={() => setShowConfirm(false)}>Batal</Button>
-                      <Button variant="destructive" onClick={handleConfirmPO} data-testid="confirm-reject-btn">
+                      <Button variant="outline" onClick={() => { setShowConfirm(false); setAlasanReject(''); }}>Batal</Button>
+                      <Button variant="destructive" onClick={handleConfirmPO} data-testid="confirm-reject-btn" disabled={!alasanReject.trim()}>
                         Ya, Reject PO
                       </Button>
                     </div>
