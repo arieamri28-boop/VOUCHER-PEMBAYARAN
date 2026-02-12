@@ -637,6 +637,12 @@ export default function PurchaseOrders() {
       toast.error('Pilih tanggal terima barang');
       return;
     }
+
+    // Require alasan for reject
+    if (confirmType === 'reject' && !alasanReject.trim()) {
+      toast.error('Masukkan alasan reject');
+      return;
+    }
     
     try {
       const confirmData = {
@@ -658,11 +664,16 @@ export default function PurchaseOrders() {
           delivery_date: item.delivery_date
         }));
       }
+
+      if (confirmType === 'reject') {
+        confirmData.alasan_reject = alasanReject.trim().toUpperCase();
+      }
       
       const response = await axios.patch(`${API_URL}/purchase-orders/${selectedPO.id}/confirm`, confirmData);
       
       if (confirmType === 'reject') {
         toast.success('PO berhasil di-reject');
+        setAlasanReject('');
       } else {
         toast.success('Konfirmasi berhasil! Mencetak Tanda Terima Barang...');
         setTimeout(() => printTandaTerima(response.data), 500);
