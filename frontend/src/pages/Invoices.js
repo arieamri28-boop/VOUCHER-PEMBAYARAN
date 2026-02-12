@@ -503,12 +503,28 @@ export default function Invoices() {
           <p className="text-xs text-slate-500">{isEdit ? 'Nomor Invoice tidak dapat diubah' : 'Masukkan nomor invoice secara manual'}</p>
         </div>
         <div className="space-y-2">
-          <Label>Tanggal Invoice</Label>
-          <div className="flex items-center gap-2 px-3 py-2 border rounded-md bg-slate-50">
-            <CalendarIcon className="h-4 w-4 text-slate-500" />
-            <span className="text-sm">{new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
-          </div>
-          <p className="text-xs text-slate-500">Otomatis terisi tanggal hari ini</p>
+          <Label>Tanggal Invoice *</Label>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                variant="outline"
+                className="w-full justify-start text-left font-normal"
+                data-testid="invoice-date-picker"
+              >
+                <CalendarIcon className="mr-2 h-4 w-4" />
+                {invoiceDate ? format(invoiceDate, 'dd MMMM yyyy', { locale: id }) : 'Pilih tanggal invoice'}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <Calendar
+                mode="single"
+                selected={invoiceDate}
+                onSelect={setInvoiceDate}
+                initialFocus
+              />
+            </PopoverContent>
+          </Popover>
+          <p className="text-xs text-slate-500">Pilih tanggal invoice secara manual</p>
         </div>
       </div>
 
