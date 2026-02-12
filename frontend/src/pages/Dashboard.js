@@ -85,6 +85,7 @@ export default function Dashboard() {
   const apStats = enhancedStats?.ap_stats || {};
   const poBySupplier = enhancedStats?.po_by_supplier || [];
   const poByCompany = enhancedStats?.po_by_company || [];
+  const warnings = enhancedStats?.warnings || { draft: [], submitted: [] };
 
   const maxSupplierCount = Math.max(...poBySupplier.map(s => s.count), 1);
   const maxCompanyAmount = Math.max(...poByCompany.map(c => c.amount), 1);
@@ -92,6 +93,93 @@ export default function Dashboard() {
   return (
     <Layout>
       <div data-testid="dashboard" className="space-y-6">
+        {/* Warnings Section */}
+        {(warnings.draft.length > 0 || warnings.submitted.length > 0) && (
+          <div className="space-y-3">
+            {warnings.draft.length > 0 && (
+              <Card className="border-l-4 border-l-amber-500 bg-amber-50">
+                <CardHeader className="pb-2">
+                  <CardTitle className="flex items-center gap-2 text-amber-700">
+                    <AlertTriangle className="h-5 w-5" />
+                    Peringatan: PO Draft &gt; 2 Minggu ({warnings.draft.length})
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="bg-amber-100">
+                          <th className="text-left p-2">No. PO</th>
+                          <th className="text-left p-2">Tanggal</th>
+                          <th className="text-left p-2">Supplier</th>
+                          <th className="text-right p-2">Total</th>
+                          <th className="text-center p-2">Interval</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {warnings.draft.map((po, idx) => (
+                          <tr key={idx} className="border-b border-amber-200 hover:bg-amber-100 cursor-pointer" onClick={() => navigate('/purchase-orders')}>
+                            <td className="p-2 font-mono">{po.po_number}</td>
+                            <td className="p-2">{po.po_date}</td>
+                            <td className="p-2">{po.supplier_name}</td>
+                            <td className="p-2 text-right font-mono">Rp {po.total_amount?.toLocaleString('id-ID')}</td>
+                            <td className="p-2 text-center">
+                              <span className={`px-2 py-0.5 rounded text-xs ${po.interval === '> 4 Minggu' ? 'bg-red-200 text-red-700' : 'bg-amber-200 text-amber-700'}`}>
+                                {po.interval}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {warnings.submitted.length > 0 && (
+              <Card className="border-l-4 border-l-orange-500 bg-orange-50">
+                <CardHeader className="pb-2">
+                  <CardTitle className="flex items-center gap-2 text-orange-700">
+                    <AlertTriangle className="h-5 w-5" />
+                    Peringatan: PO Submitted &gt; 2 Minggu ({warnings.submitted.length})
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="bg-orange-100">
+                          <th className="text-left p-2">No. PO</th>
+                          <th className="text-left p-2">Tanggal</th>
+                          <th className="text-left p-2">Supplier</th>
+                          <th className="text-right p-2">Total</th>
+                          <th className="text-center p-2">Interval</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {warnings.submitted.map((po, idx) => (
+                          <tr key={idx} className="border-b border-orange-200 hover:bg-orange-100 cursor-pointer" onClick={() => navigate('/purchase-orders')}>
+                            <td className="p-2 font-mono">{po.po_number}</td>
+                            <td className="p-2">{po.po_date}</td>
+                            <td className="p-2">{po.supplier_name}</td>
+                            <td className="p-2 text-right font-mono">Rp {po.total_amount?.toLocaleString('id-ID')}</td>
+                            <td className="p-2 text-center">
+                              <span className={`px-2 py-0.5 rounded text-xs ${po.interval === '> 4 Minggu' ? 'bg-red-200 text-red-700' : 'bg-orange-200 text-orange-700'}`}>
+                                {po.interval}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        )}
+
         {/* Welcome Banner */}
         <div className={`bg-gradient-to-r ${roleColors[user?.role]} text-white rounded-lg p-6 shadow-lg`}>
           <h2 className="text-2xl font-bold mb-1" style={{ fontFamily: 'Manrope, sans-serif' }}>
