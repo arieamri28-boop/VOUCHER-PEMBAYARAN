@@ -65,6 +65,8 @@ export default function PurchaseOrders() {
   const [showPrintOptions, setShowPrintOptions] = useState(false); // Print options dialog
   const [printPO, setPrintPO] = useState(null); // PO to print
   const [invoiceNumber, setInvoiceNumber] = useState(''); // Manual invoice number for submit to AP
+  const [tanggalInvoice, setTanggalInvoice] = useState(null); // Manual invoice date
+  const [alasanReject, setAlasanReject] = useState(''); // Reason for reject
   const [sortField, setSortField] = useState('po_date'); // Default sort by date
   const [sortDirection, setSortDirection] = useState('desc'); // desc = newest first
   const printRef = useRef(null);
