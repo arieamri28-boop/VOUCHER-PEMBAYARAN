@@ -1808,23 +1808,39 @@ async def get_internal_request_types(current_user: User = Depends(get_current_us
 
 @api_router.get("/internal/approval-users")
 async def get_approval_users(current_user: User = Depends(get_current_user)):
-    """Get list of approval users with their bank details for internal payment request form"""
-    if current_user.role not in ["internal", "admin"]:
-        raise HTTPException(status_code=403, detail="Only internal/admin users can access this")
+    """Get list of recipients for internal payment request form"""
+    if current_user.role not in ["internal", "admin", "approval"]:
+        raise HTTPException(status_code=403, detail="Access denied")
     
-    approval_users = await db.users.find({"role": "approval"}, {"_id": 0, "password": 0}).to_list(100)
+    # Get recipients from recipients collection
+    recipients = await db.recipients.find({"is_active": True}, {"_id": 0}).to_list(100)
     
     # Format response with required fields
     result = []
-    for user in approval_users:
+    for recipient in recipients:
         result.append({
-            "id": user.get("id"),
-            "name": user.get("name"),
-            "email": user.get("email"),
-            "nomor_rekening": user.get("nomor_rekening"),
-            "nama_bank": user.get("nama_bank"),
-            "nomor_wa": user.get("nomor_wa")
+            "id": recipient.get("id"),
+            "name": recipient.get("nama"),
+            "email": recipient.get("email"),
+            "nomor_rekening": recipient.get("nomor_rekening"),
+            "nama_bank": recipient.get("nama_bank"),
+            "kode_bank": recipient.get("kode_bank"),
+            "nomor_wa": recipient.get("nomor_wa"),
+            "kota": recipient.get("kota")
         })
+    
+    # Also include approval users if they have bank details (backward compatibility)
+    approval_users = await db.users.find({"role": "approval"}, {"_id": 0, "password": 0}).to_list(100)
+    for user in approval_users:
+        if user.get("nomor_rekening"):  # Only include if has bank details
+            result.append({
+                "id": user.get("id"),
+                "name": user.get("name"),
+                "email": user.get("email"),
+                "nomor_rekening": user.get("nomor_rekening"),
+                "nama_bank": user.get("nama_bank"),
+                "nomor_wa": user.get("nomor_wa")
+            })
     
     return result
 
