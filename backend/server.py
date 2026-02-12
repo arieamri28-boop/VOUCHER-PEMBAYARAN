@@ -944,11 +944,15 @@ async def submit_po_to_ap(po_id: str, submit_data: POPartialSubmit, current_user
     if po['status'] not in ['diterima', 'diterima_adj', 'diterima_partial']:
         raise HTTPException(status_code=400, detail="Only confirmed POs can be submitted to AP")
     
-    # Get company for invoice number
-    company = await db.companies.find_one({"id": po.get('company_id')}, {"_id": 0})
-    company_abbr = generate_company_abbreviation(company['nama_perusahaan']) if company else "XXX"
-    company_inv_count = await db.invoices_full.count_documents({"company_id": po.get('company_id')})
-    invoice_number = f"INV-{company_abbr}-{company_inv_count + 1:05d}"
+    # Use manual invoice number from user input
+    invoice_number = submit_data.invoice_number.upper().strip()
+    if not invoice_number:
+        raise HTTPException(status_code=400, detail="Invoice number is required")
+    
+    # Check if invoice number already exists
+    existing_inv = await db.invoices_full.find_one({"invoice_number": invoice_number}, {"_id": 0})
+    if existing_inv:
+        raise HTTPException(status_code=400, detail=f"Invoice number {invoice_number} already exists")
     
     # Calculate totals for submitted items
     items_to_submit = submit_data.items_to_submit
