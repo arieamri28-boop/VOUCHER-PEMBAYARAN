@@ -151,6 +151,38 @@ export default function Invoices() {
       <ArrowDown className="h-4 w-4 text-orange-600" />;
   };
 
+  // Calculate invoice age (umur hutang) in days
+  const getUmurHutang = (invoiceDate) => {
+    if (!invoiceDate) return 0;
+    const invDate = new Date(invoiceDate);
+    const now = new Date();
+    const diffTime = now - invDate;
+    const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+    return diffDays;
+  };
+
+  // Get umur hutang badge color
+  const getUmurBadge = (days) => {
+    if (days <= 7) {
+      return { label: `${days} hari`, color: 'bg-green-100 text-green-700', status: 'DALAM BATAS' };
+    } else if (days <= 14) {
+      return { label: `${days} hari`, color: 'bg-amber-100 text-amber-700', status: 'PEMANTAUAN' };
+    } else {
+      return { label: `${days} hari`, color: 'bg-red-100 text-red-700 font-bold', status: 'LEWAT BATAS' };
+    }
+  };
+
+  // Submit to payment request (Siap Proses)
+  const handleSubmitToPayment = async (invoiceId) => {
+    try {
+      await axios.patch(`${API_URL}/invoices-full/${invoiceId}/submit-to-payment`);
+      toast.success('Invoice berhasil dipindahkan ke Payment Request');
+      fetchInvoices(); // Refresh list
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Gagal memproses invoice');
+    }
+  };
+
   const handleAddItem = () => {
     setFormData({
       ...formData,
