@@ -1621,6 +1621,249 @@ async def submit_invoice_to_payment(invoice_id: str, current_user: User = Depend
         "submitted_at": now.isoformat()
     }
 
+# =====================
+# INTERNAL USER ENDPOINTS
+# =====================
+
+# Daftar tipe request untuk Internal user
+INTERNAL_REQUEST_TYPES = [
+    "PERJALANAN DINAS",
+    "PEMELIHARAAN KENDARAAN",
+    "PEMELIHARAAN KANTOR/GUDANG",
+    "ALAT TULIS KANTOR",
+    "CHEMICAL KANTOR",
+    "REIMBUST BBM & TOL",
+    "PEMBELIAN ASSET",
+    "LEGAL, TAX, & AUDIT",
+    "LEMBUR",
+    "SEWA KENDARAAN",
+    "PEMBAYARAN GAJI HARIAN",
+    "REFUND DANA",
+    "PIUTANG KARYAWAN",
+    "TAGIHAN PEMAKAIAN",
+    "VENDOR PKSS",
+    "VENDOR BOSOWA BERLIAN MOTOR",
+    "LISTRIK",
+    "AIR",
+    "BPJS KETENAGAKERJAAN",
+    "BPJS KESEHATAN",
+    "SUPPORT OLAHRAGA",
+    "SUPPORT KONSUMEN/ENTERTAIMENT",
+    "MEETING/PERTEMUAN LAINNYA",
+    "PENGISIAN KAS KECIL",
+    "LICENSE ACCURATE",
+    "KEKURANGAN DANA",
+    "JASA COLDSTORAGE",
+    "SEWA BANGUNAN",
+    "HUTANG PEMEGANG SAHAM",
+    "PERLENGKAPAN KANTOR",
+    "MANAGEMENT FEE"
+]
+
+class InternalPaymentRequestCreate(BaseModel):
+    tipe_request: str
+    company_id: str
+    amount: float
+    penerima_user_id: str  # ID of approval user
+
+class InternalPaymentRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    request_number: str
+    tipe_request: str
+    company_id: str
+    company_name: str
+    amount: float
+    # Recipient data (from approval user)
+    penerima_user_id: str
+    penerima_nama: str
+    penerima_rekening: Optional[str] = None
+    penerima_bank: Optional[str] = None
+    penerima_wa: Optional[str] = None
+    penerima_email: Optional[str] = None
+    # Status and tracking
+    status: str = "proses_bayar"
+    created_by: str
+    created_by_name: str
+    approved_by: Optional[str] = None
+    approved_by_name: Optional[str] = None
+    approved_at: Optional[datetime] = None
+    rejection_reason: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+@api_router.get("/internal/request-types")
+async def get_internal_request_types(current_user: User = Depends(get_current_user)):
+    """Get list of request types for internal users"""
+    return INTERNAL_REQUEST_TYPES
+
+@api_router.get("/internal/approval-users")
+async def get_approval_users(current_user: User = Depends(get_current_user)):
+    """Get list of approval users with their bank details for internal payment request form"""
+    if current_user.role not in ["internal", "admin"]:
+        raise HTTPException(status_code=403, detail="Only internal/admin users can access this")
+    
+    approval_users = await db.users.find({"role": "approval"}, {"_id": 0, "password": 0}).to_list(100)
+    
+    # Format response with required fields
+    result = []
+    for user in approval_users:
+        result.append({
+            "id": user.get("id"),
+            "name": user.get("name"),
+            "email": user.get("email"),
+            "nomor_rekening": user.get("nomor_rekening"),
+            "nama_bank": user.get("nama_bank"),
+            "nomor_wa": user.get("nomor_wa")
+        })
+    
+    return result
+
+@api_router.post("/internal/payment-requests")
+async def create_internal_payment_request(
+    request_data: InternalPaymentRequestCreate, 
+    current_user: User = Depends(get_current_user),
+    background_tasks: BackgroundTasks = None
+):
+    """Create payment request from internal user - goes directly to approval user"""
+    if current_user.role != "internal":
+        raise HTTPException(status_code=403, detail="Only internal users can create internal payment requests")
+    
+    # Validate tipe_request
+    if request_data.tipe_request not in INTERNAL_REQUEST_TYPES:
+        raise HTTPException(status_code=400, detail="Invalid request type")
+    
+    # Get company data
+    company = await db.companies.find_one({"id": request_data.company_id}, {"_id": 0})
+    if not company:
+        raise HTTPException(status_code=404, detail="Company not found")
+    
+    # Get approval user (penerima) data
+    penerima = await db.users.find_one({"id": request_data.penerima_user_id, "role": "approval"}, {"_id": 0})
+    if not penerima:
+        raise HTTPException(status_code=404, detail="Approval user not found")
+    
+    # Generate request number
+    count = await db.internal_payment_requests.count_documents({})
+    request_number = f"IPR-{count + 1:05d}"
+    
+    now = datetime.now(timezone.utc)
+    
+    payment_request = {
+        "id": str(uuid.uuid4()),
+        "request_number": request_number,
+        "tipe_request": request_data.tipe_request,
+        "company_id": request_data.company_id,
+        "company_name": company.get("nama_perusahaan"),
+        "amount": request_data.amount,
+        "penerima_user_id": request_data.penerima_user_id,
+        "penerima_nama": penerima.get("name"),
+        "penerima_rekening": penerima.get("nomor_rekening"),
+        "penerima_bank": penerima.get("nama_bank"),
+        "penerima_wa": penerima.get("nomor_wa"),
+        "penerima_email": penerima.get("email"),
+        "status": "proses_bayar",
+        "created_by": current_user.id,
+        "created_by_name": current_user.name,
+        "created_at": now.isoformat(),
+        "updated_at": now.isoformat()
+    }
+    
+    await db.internal_payment_requests.insert_one(payment_request)
+    
+    # Send notification to approval user
+    if background_tasks:
+        background_tasks.add_task(
+            send_email_notification,
+            penerima.get('email'),
+            f"New Internal Payment Request: {request_number}",
+            f"<p>A new internal payment request has been submitted by {current_user.name}.</p>"
+            f"<p>Type: {request_data.tipe_request}</p>"
+            f"<p>Company: {company.get('nama_perusahaan')}</p>"
+            f"<p>Amount: Rp {request_data.amount:,.2f}</p>"
+        )
+    
+    # Remove _id before returning
+    payment_request.pop('_id', None)
+    
+    return {
+        "message": "Payment request berhasil diajukan",
+        "request_number": request_number,
+        "data": payment_request
+    }
+
+@api_router.get("/internal/payment-requests")
+async def get_internal_payment_requests(current_user: User = Depends(get_current_user)):
+    """Get internal payment requests - filtered by role"""
+    query = {}
+    
+    if current_user.role == "internal":
+        # Internal users can only see their own requests
+        query = {"created_by": current_user.id}
+    elif current_user.role == "approval":
+        # Approval users see all requests with proses_bayar or submitted status
+        query = {"status": {"$in": ["proses_bayar", "submitted"]}}
+    elif current_user.role != "admin":
+        # Other roles cannot access
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    requests = await db.internal_payment_requests.find(query, {"_id": 0}).to_list(1000)
+    
+    for req in requests:
+        if isinstance(req.get('created_at'), str):
+            req['created_at'] = datetime.fromisoformat(req['created_at'])
+        if isinstance(req.get('updated_at'), str):
+            req['updated_at'] = datetime.fromisoformat(req['updated_at'])
+        if req.get('approved_at') and isinstance(req['approved_at'], str):
+            req['approved_at'] = datetime.fromisoformat(req['approved_at'])
+    
+    return requests
+
+@api_router.patch("/internal/payment-requests/{request_id}/approve")
+async def approve_internal_payment_request(
+    request_id: str, 
+    approval_data: PaymentApproval, 
+    current_user: User = Depends(get_current_user),
+    background_tasks: BackgroundTasks = None
+):
+    """Approve or reject internal payment request"""
+    if current_user.role != "approval":
+        raise HTTPException(status_code=403, detail="Only approval users can approve internal payment requests")
+    
+    request = await db.internal_payment_requests.find_one({"id": request_id}, {"_id": 0})
+    if not request:
+        raise HTTPException(status_code=404, detail="Payment request not found")
+    
+    now = datetime.now(timezone.utc)
+    update_data = {
+        "status": "approved" if approval_data.action == "approve" else "rejected",
+        "approved_by": current_user.id,
+        "approved_by_name": current_user.name,
+        "approved_at": now.isoformat(),
+        "updated_at": now.isoformat()
+    }
+    
+    if approval_data.rejection_reason:
+        update_data["rejection_reason"] = approval_data.rejection_reason
+    
+    await db.internal_payment_requests.update_one({"id": request_id}, {"$set": update_data})
+    
+    # Notify the requester
+    requester = await db.users.find_one({"id": request['created_by']}, {"_id": 0})
+    if requester and background_tasks:
+        status_text = "approved" if approval_data.action == "approve" else "rejected"
+        background_tasks.add_task(
+            send_email_notification,
+            requester.get('email'),
+            f"Payment Request {status_text.upper()}: {request['request_number']}",
+            f"<p>Your payment request has been {status_text} by {current_user.name}.</p>"
+            f"<p>Request Number: {request['request_number']}</p>"
+            f"<p>Amount: Rp {request['amount']:,.2f}</p>"
+        )
+    
+    updated_request = await db.internal_payment_requests.find_one({"id": request_id}, {"_id": 0})
+    return updated_request
+
 app.include_router(api_router)
 
 app.add_middleware(
