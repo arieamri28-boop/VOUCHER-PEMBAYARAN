@@ -886,16 +886,44 @@ export default function Invoices() {
                   <thead>
                     <tr className="bg-slate-50 text-left">
                       <th className="px-4 py-3 text-sm font-semibold">Invoice Number</th>
-                      <th className="px-4 py-3 text-sm font-semibold">Tanggal</th>
-                      <th className="px-4 py-3 text-sm font-semibold">Supplier</th>
-                      <th className="px-4 py-3 text-sm font-semibold">Perusahaan</th>
+                      <th 
+                        className="px-4 py-3 text-sm font-semibold cursor-pointer hover:bg-slate-100 transition-colors"
+                        onClick={() => handleSort('invoice_date')}
+                      >
+                        <div className="flex items-center gap-1">
+                          Tanggal <SortIcon field="invoice_date" />
+                        </div>
+                      </th>
+                      <th 
+                        className="px-4 py-3 text-sm font-semibold cursor-pointer hover:bg-slate-100 transition-colors"
+                        onClick={() => handleSort('supplier_name')}
+                      >
+                        <div className="flex items-center gap-1">
+                          Supplier <SortIcon field="supplier_name" />
+                        </div>
+                      </th>
+                      <th 
+                        className="px-4 py-3 text-sm font-semibold cursor-pointer hover:bg-slate-100 transition-colors"
+                        onClick={() => handleSort('company_name')}
+                      >
+                        <div className="flex items-center gap-1">
+                          Perusahaan <SortIcon field="company_name" />
+                        </div>
+                      </th>
                       <th className="px-4 py-3 text-sm font-semibold">Total</th>
-                      <th className="px-4 py-3 text-sm font-semibold">Status</th>
+                      <th 
+                        className="px-4 py-3 text-sm font-semibold cursor-pointer hover:bg-slate-100 transition-colors"
+                        onClick={() => handleSort('status')}
+                      >
+                        <div className="flex items-center gap-1">
+                          Status <SortIcon field="status" />
+                        </div>
+                      </th>
                       <th className="px-4 py-3 text-sm font-semibold">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {invoices.map((invoice) => (
+                    {getSortedInvoices().map((invoice) => (
                       <tr key={invoice.id} className="border-b hover:bg-slate-50" data-testid={`invoice-row-${invoice.id}`}>
                         <td className="px-4 py-3 font-mono text-sm font-semibold">{invoice.invoice_number}</td>
                         <td className="px-4 py-3 text-sm">{new Date(invoice.invoice_date).toLocaleDateString('id-ID')}</td>
