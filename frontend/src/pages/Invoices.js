@@ -187,6 +187,31 @@ export default function Invoices() {
     }
   };
 
+  // Admin delete function
+  const openDeleteDialog = (invoice) => {
+    setItemToDelete(invoice);
+    setDeleteDialogOpen(true);
+  };
+
+  const handleDelete = async (reason) => {
+    if (!itemToDelete) return;
+    
+    setDeleteLoading(true);
+    try {
+      await axios.delete(`${API_URL}/admin/transactions/invoice_full/${itemToDelete.id}`, {
+        data: { reason }
+      });
+      toast.success(`Invoice ${itemToDelete.invoice_number} berhasil dihapus`);
+      setDeleteDialogOpen(false);
+      setItemToDelete(null);
+      fetchInvoices();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Gagal menghapus invoice');
+    } finally {
+      setDeleteLoading(false);
+    }
+  };
+
   const handleAddItem = () => {
     setFormData({
       ...formData,
