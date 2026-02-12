@@ -291,6 +291,11 @@ export default function PurchaseOrders() {
       return;
     }
 
+    if (!tanggalInvoice) {
+      toast.error('Pilih tanggal invoice');
+      return;
+    }
+
     const itemsToSubmit = partialItems.filter(item => item.received);
     if (itemsToSubmit.length === 0) {
       toast.error('Pilih minimal satu item untuk disubmit ke AP');
@@ -301,6 +306,7 @@ export default function PurchaseOrders() {
       const response = await axios.post(`${API_URL}/purchase-orders/${selectedPO.id}/submit-to-ap`, {
         invoice_number: invoiceNumber.trim().toUpperCase(),
         tanggal_terima: format(tanggalTerima, 'yyyy-MM-dd'),
+        tanggal_invoice: format(tanggalInvoice, 'yyyy-MM-dd'),
         items_to_submit: itemsToSubmit.map(item => ({
           name: item.name,
           satuan: item.satuan,
@@ -314,6 +320,7 @@ export default function PurchaseOrders() {
       setShowSubmitToAP(false);
       setShowPartial(false);
       setInvoiceNumber('');
+      setTanggalInvoice(null);
       fetchPOs();
     } catch (error) {
       toast.error(error.response?.data?.detail || 'Gagal submit ke AP');
