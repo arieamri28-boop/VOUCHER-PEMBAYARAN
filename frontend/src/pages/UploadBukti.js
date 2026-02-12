@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import Layout from '../components/Layout';
 import StatusBadge from '../components/StatusBadge';
+import { DeleteConfirmDialog } from '../components/DeleteConfirmDialog';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import axios from 'axios';
-import { Upload, FileCheck, Eye, Mail, MessageCircle, RefreshCw, Image } from 'lucide-react';
+import { Upload, FileCheck, Eye, Mail, MessageCircle, RefreshCw, Image, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL + '/api';
@@ -21,6 +22,10 @@ export default function UploadBukti() {
   const [selectedItem, setSelectedItem] = useState(null);
   const [uploadUrl, setUploadUrl] = useState('');
   const [uploading, setUploading] = useState(false);
+  // Delete state
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [itemToDelete, setItemToDelete] = useState(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
 
   useEffect(() => {
     fetchItems();
