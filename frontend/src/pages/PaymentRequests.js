@@ -9,7 +9,7 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
 import axios from 'axios';
-import { Plus, Eye, CheckCircle, XCircle, RefreshCw, CreditCard } from 'lucide-react';
+import { Plus, Eye, CheckCircle, XCircle, RefreshCw, CreditCard, FileText } from 'lucide-react';
 import { toast } from 'sonner';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL + '/api';
@@ -17,15 +17,19 @@ const API_URL = process.env.REACT_APP_BACKEND_URL + '/api';
 export default function PaymentRequests() {
   const { user } = useAuth();
   const [requests, setRequests] = useState([]);
+  const [internalRequests, setInternalRequests] = useState([]);
   const [invoicesProsesBayar, setInvoicesProsesBayar] = useState([]);
   const [invoices, setInvoices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
   const [selectedRequest, setSelectedRequest] = useState(null);
+  const [selectedInternalRequest, setSelectedInternalRequest] = useState(null);
   const [selectedInvoice, setSelectedInvoice] = useState(null);
   const [showDetail, setShowDetail] = useState(false);
+  const [showInternalDetail, setShowInternalDetail] = useState(false);
   const [showInvoiceDetail, setShowInvoiceDetail] = useState(false);
   const [showApproval, setShowApproval] = useState(false);
+  const [showInternalApproval, setShowInternalApproval] = useState(false);
   const [approvalAction, setApprovalAction] = useState('approve');
   const [rejectionReason, setRejectionReason] = useState('');
   const [formData, setFormData] = useState({
@@ -50,6 +54,12 @@ export default function PaymentRequests() {
       if (user?.role === 'account_payable' || user?.role === 'admin') {
         const invoicesRes = await axios.get(`${API_URL}/invoices-full/proses-bayar`);
         setInvoicesProsesBayar(invoicesRes.data);
+      }
+      
+      // For approval and admin users, fetch internal payment requests
+      if (user?.role === 'approval' || user?.role === 'admin') {
+        const internalRes = await axios.get(`${API_URL}/internal/payment-requests`);
+        setInternalRequests(internalRes.data);
       }
       
       // Fetch submitted invoices for creating payment requests (for internal users)
