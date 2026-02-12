@@ -350,6 +350,111 @@ class PaymentApproval(BaseModel):
     action: Literal["approve", "reject"]
     rejection_reason: Optional[str] = None
 
+# =====================
+# RECIPIENT (PENERIMA) MODELS
+# =====================
+
+class Recipient(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    nama: str
+    nomor_rekening: str
+    nama_bank: str
+    kode_bank: Optional[str] = None  # Bank code for export (e.g., CENAIDJA, 451)
+    nomor_wa: Optional[str] = None
+    email: Optional[str] = None
+    alamat: Optional[str] = None
+    kota: Optional[str] = None
+    is_active: bool = True
+    created_by: str
+    created_by_name: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class RecipientCreate(BaseModel):
+    nama: str
+    nomor_rekening: str
+    nama_bank: str
+    kode_bank: Optional[str] = None
+    nomor_wa: Optional[str] = None
+    email: Optional[str] = None
+    alamat: Optional[str] = None
+    kota: Optional[str] = None
+
+class RecipientUpdate(BaseModel):
+    nama: Optional[str] = None
+    nomor_rekening: Optional[str] = None
+    nama_bank: Optional[str] = None
+    kode_bank: Optional[str] = None
+    nomor_wa: Optional[str] = None
+    email: Optional[str] = None
+    alamat: Optional[str] = None
+    kota: Optional[str] = None
+    is_active: Optional[bool] = None
+
+# =====================
+# BANK PROCESS MODELS
+# =====================
+
+BankType = Literal["BSI", "BRI"]
+BankProcessStatus = Literal["pending", "selected", "exported", "uploaded"]
+
+class BankSelection(BaseModel):
+    """Model for selecting bank for payment processing"""
+    request_id: str
+    request_type: Literal["internal", "invoice"]  # internal_payment_requests or invoices
+    bank_type: BankType
+
+class BankProcessItem(BaseModel):
+    """Individual item in bank process with admin and PPh calculations"""
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    source_id: str  # ID from internal_payment_requests or invoices_full
+    source_type: Literal["internal", "invoice"]
+    request_number: str
+    tipe_request: Optional[str] = None
+    company_id: str
+    company_name: str
+    # Recipient data
+    penerima_nama: str
+    penerima_rekening: str
+    penerima_bank: str
+    penerima_kode_bank: Optional[str] = None
+    penerima_email: Optional[str] = None
+    penerima_kota: Optional[str] = None
+    # Amount calculations
+    nilai_pengajuan: float  # Original amount
+    nilai_sebelum_ppn: Optional[float] = None  # Amount before PPN
+    ppn_amount: Optional[float] = 0
+    # Bank processing fields
+    bank_type: BankType
+    admin_bank: float = 0
+    pph_type: Optional[Literal["PPh21", "PPh23", "PPh4(2)"]] = None
+    pph_percentage: float = 0
+    pph_amount: float = 0
+    # Calculated field: nilai_pengajuan - pph_amount - admin_bank
+    nominal_transaksi: float = 0
+    # Status tracking
+    status: BankProcessStatus = "selected"
+    selected_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    selected_by: str
+    selected_by_name: str
+    exported_at: Optional[datetime] = None
+    exported_by: Optional[str] = None
+    exported_by_name: Optional[str] = None
+    # Upload proof
+    bukti_transaksi_url: Optional[str] = None
+    bukti_uploaded_at: Optional[datetime] = None
+    bukti_uploaded_by: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class BankProcessUpdate(BaseModel):
+    """Update admin bank and PPh for bank process item"""
+    admin_bank: Optional[float] = None
+    pph_type: Optional[Literal["PPh21", "PPh23", "PPh4(2)"]] = None
+    pph_percentage: Optional[float] = None
+
 class DashboardStats(BaseModel):
     total_documents: int
     pending_count: int
