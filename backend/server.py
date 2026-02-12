@@ -1228,6 +1228,15 @@ async def get_invoices_full(current_user: User = Depends(get_current_user)):
     query = {}
     if current_user.role == "purchasing":
         query = {"created_by": current_user.id}
+    elif current_user.role == "account_payable":
+        # AP: only show submitted invoices, not draft, not moved to payment
+        query = {
+            "status": {"$ne": "draft"},
+            "submitted_to_payment": {"$ne": True}
+        }
+    elif current_user.role == "gudang":
+        # Gudang: show all invoices (read-only for those from other users)
+        pass
     invoices = await db.invoices_full.find(query, {"_id": 0}).to_list(1000)
     for inv in invoices:
         if isinstance(inv.get('invoice_date'), str):
