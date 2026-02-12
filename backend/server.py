@@ -467,6 +467,27 @@ class DashboardStats(BaseModel):
     total_amount: float
     recent_activities: List[dict]
 
+# =====================
+# DELETION LOG MODEL
+# =====================
+
+TransactionType = Literal["purchase_order", "invoice", "invoice_full", "payment_request", "internal_payment_request", "bank_process", "supplier", "company", "recipient"]
+
+class DeletionLog(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    transaction_type: TransactionType
+    transaction_id: str
+    transaction_number: str  # PO number, Invoice number, etc.
+    transaction_data: dict  # Full snapshot of deleted data
+    deleted_by: str
+    deleted_by_name: str
+    deleted_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    reason: Optional[str] = None
+
+class AdminDeleteRequest(BaseModel):
+    reason: Optional[str] = None
+
 def hash_password(password: str) -> str:
     return pwd_context.hash(password)
 
