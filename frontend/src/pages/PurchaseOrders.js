@@ -1861,40 +1861,66 @@ export default function PurchaseOrders() {
                   </Popover>
                 </div>
 
+                {/* Info: All items checked = complete */}
+                {allItemsReceived() && (
+                  <div className={`p-3 rounded-lg border ${hasAdjustments() ? 'bg-yellow-50 border-yellow-200' : 'bg-green-50 border-green-200'}`}>
+                    <p className={`text-sm font-semibold ${hasAdjustments() ? 'text-yellow-700' : 'text-green-700'}`}>
+                      {hasAdjustments() 
+                        ? 'Semua item dicentang dengan adjustment → Status akan menjadi "Diterima (Adj)"'
+                        : 'Semua item dicentang sesuai PO → Status akan menjadi "Diterima"'}
+                    </p>
+                  </div>
+                )}
+
                 <div className="space-y-3">
-                  <Label>Centang item yang diterima:</Label>
+                  <Label>Centang item yang diterima (bisa edit qty & harga):</Label>
                   <div className="border rounded-lg divide-y">
                     {partialItems.map((item, index) => (
-                      <div key={index} className={`p-3 flex items-center gap-4 ${item.received ? 'bg-green-50' : ''}`}>
-                        <Checkbox
-                          checked={item.received}
-                          onCheckedChange={(checked) => handlePartialItemChange(index, 'received', checked)}
-                          data-testid={`partial-item-${index}`}
-                        />
-                        <div className="flex-1">
-                          <p className="font-semibold">{item.name}</p>
-                          <p className="text-sm text-slate-600">
-                            {item.quantity} {item.satuan} x Rp {(item.unit_price || 0).toLocaleString('id-ID')}
-                          </p>
+                      <div key={index} className={`p-3 space-y-2 ${item.received ? 'bg-green-50' : ''}`}>
+                        <div className="flex items-center gap-4">
+                          <Checkbox
+                            checked={item.received}
+                            onCheckedChange={(checked) => handlePartialItemChange(index, 'received', checked)}
+                            data-testid={`partial-item-${index}`}
+                          />
+                          <div className="flex-1">
+                            <p className="font-semibold">{item.name}</p>
+                            <p className="text-sm text-slate-600">
+                              PO: {item.original_qty} {item.satuan} x Rp {(item.original_price || 0).toLocaleString('id-ID')}
+                            </p>
+                          </div>
+                          <div className="text-right min-w-[100px]">
+                            <p className="font-mono font-semibold">
+                              Rp {((item.received ? item.received_qty : 0) * (item.received_price || item.unit_price || 0)).toLocaleString('id-ID')}
+                            </p>
+                          </div>
                         </div>
                         {item.received && (
-                          <div className="flex items-center gap-2">
-                            <Label className="text-xs">Qty Terima:</Label>
-                            <Input
-                              type="number"
-                              min="1"
-                              max={item.quantity}
-                              value={item.received_qty}
-                              onChange={(e) => handlePartialItemChange(index, 'received_qty', parseInt(e.target.value) || 1)}
-                              className="w-20"
-                            />
+                          <div className="flex items-center gap-4 pl-8">
+                            <div className="flex items-center gap-2">
+                              <Label className="text-xs whitespace-nowrap">Qty Terima:</Label>
+                              <Input
+                                type="number"
+                                min="1"
+                                value={item.received_qty}
+                                onChange={(e) => handlePartialItemChange(index, 'received_qty', parseInt(e.target.value) || 1)}
+                                className="w-20"
+                              />
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <Label className="text-xs whitespace-nowrap">Harga (Rp):</Label>
+                              <Input
+                                type="text"
+                                value={formatNumber(item.received_price || item.unit_price)}
+                                onChange={(e) => handlePartialItemChange(index, 'received_price', parseFormattedNumber(e.target.value))}
+                                className="w-28"
+                              />
+                            </div>
+                            {(item.received_qty !== item.original_qty || (item.received_price || item.unit_price) !== item.original_price) && (
+                              <span className="text-xs text-yellow-600 font-semibold">* Diubah</span>
+                            )}
                           </div>
                         )}
-                        <div className="text-right min-w-[100px]">
-                          <p className="font-mono font-semibold">
-                            Rp {((item.received ? item.received_qty : 0) * (item.unit_price || 0)).toLocaleString('id-ID')}
-                          </p>
-                        </div>
                       </div>
                     ))}
                   </div>
@@ -1906,7 +1932,7 @@ export default function PurchaseOrders() {
                     <span className="font-mono text-orange-600">
                       Rp {partialItems
                         .filter(item => item.received)
-                        .reduce((sum, item) => sum + ((item.received_qty || 0) * (item.unit_price || 0)), 0)
+                        .reduce((sum, item) => sum + ((item.received_qty || 0) * (item.received_price || item.unit_price || 0)), 0)
                         .toLocaleString('id-ID')}
                     </span>
                   </div>
@@ -1915,7 +1941,7 @@ export default function PurchaseOrders() {
                 <div className="flex gap-2 justify-end">
                   <Button variant="outline" onClick={() => setShowPartial(false)}>Batal</Button>
                   <Button 
-                    className="bg-orange-500 hover:bg-orange-600" 
+                    className={allItemsReceived() ? (hasAdjustments() ? 'bg-yellow-500 hover:bg-yellow-600' : 'bg-green-600 hover:bg-green-700') : 'bg-orange-500 hover:bg-orange-600'}
                     onClick={handleConfirmPartial}
                     disabled={!partialItems.some(item => item.received)}
                   >
