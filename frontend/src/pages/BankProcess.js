@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import Layout from '../components/Layout';
+import { DeleteConfirmDialog } from '../components/DeleteConfirmDialog';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import axios from 'axios';
-import { Download, RefreshCw, Building2, Calculator } from 'lucide-react';
+import { Download, RefreshCw, Building2, Calculator, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL + '/api';
@@ -19,6 +20,10 @@ export default function BankProcess() {
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [activeTab, setActiveTab] = useState('BSI');
+  // Delete state
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [itemToDelete, setItemToDelete] = useState(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
 
   useEffect(() => {
     fetchData();
@@ -37,6 +42,31 @@ export default function BankProcess() {
       toast.error('Gagal memuat data proses bank');
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Admin delete functions
+  const openDeleteDialog = (item) => {
+    setItemToDelete(item);
+    setDeleteDialogOpen(true);
+  };
+
+  const handleDelete = async (reason) => {
+    if (!itemToDelete) return;
+    
+    setDeleteLoading(true);
+    try {
+      await axios.delete(`${API_URL}/admin/transactions/bank_process/${itemToDelete.id}`, {
+        data: { reason }
+      });
+      toast.success(`${itemToDelete.request_number} berhasil dihapus`);
+      setDeleteDialogOpen(false);
+      setItemToDelete(null);
+      fetchData();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Gagal menghapus data');
+    } finally {
+      setDeleteLoading(false);
     }
   };
 
