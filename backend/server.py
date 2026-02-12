@@ -1164,6 +1164,9 @@ async def create_invoice_full(invoice_data: InvoiceFullCreate, current_user: Use
         ppn_amount = subtotal * (invoice_data.ppn_percentage / 100)
     total_amount = subtotal + ppn_amount
     
+    # Use manual invoice date if provided, otherwise use current date
+    invoice_date = invoice_data.invoice_date or datetime.now(timezone.utc).strftime('%Y-%m-%d')
+    
     invoice = InvoiceFull(
         invoice_number=invoice_number,
         supplier_id=invoice_data.supplier_id,
@@ -1188,7 +1191,7 @@ async def create_invoice_full(invoice_data: InvoiceFullCreate, current_user: Use
         notes=invoice_data.notes
     )
     doc = invoice.model_dump()
-    doc['invoice_date'] = doc['invoice_date'].isoformat()
+    doc['invoice_date'] = invoice_date  # Use manual date
     doc['created_at'] = doc['created_at'].isoformat()
     doc['updated_at'] = doc['updated_at'].isoformat()
     await db.invoices_full.insert_one(doc)
