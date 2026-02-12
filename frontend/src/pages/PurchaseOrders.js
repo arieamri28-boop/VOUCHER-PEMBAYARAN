@@ -1537,6 +1537,18 @@ export default function PurchaseOrders() {
                                 Submit Invoice
                               </Button>
                             )}
+                            {/* Admin Delete Button */}
+                            {user?.role === 'admin' && (
+                              <Button
+                                size="sm"
+                                variant="destructive"
+                                onClick={() => openDeleteDialog(po)}
+                                data-testid={`delete-po-${po.id}`}
+                                title="Hapus PO"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -1549,6 +1561,17 @@ export default function PurchaseOrders() {
             )}
           </CardContent>
         </Card>
+
+        {/* Delete Confirmation Dialog */}
+        <DeleteConfirmDialog
+          open={deleteDialogOpen}
+          onOpenChange={setDeleteDialogOpen}
+          onConfirm={handleDelete}
+          title="Hapus Purchase Order"
+          description="Apakah Anda yakin ingin menghapus PO ini? Tindakan ini tidak dapat dibatalkan dan akan dicatat dalam log penghapusan."
+          itemName={itemToDelete ? `${itemToDelete.po_number} - ${itemToDelete.supplier_name} - Rp ${itemToDelete.total_amount?.toLocaleString('id-ID')}` : ''}
+          loading={deleteLoading}
+        />
 
         {/* Edit Dialog */}
         <Dialog open={showEdit} onOpenChange={(open) => { setShowEdit(open); if (!open) resetForm(); }}>
