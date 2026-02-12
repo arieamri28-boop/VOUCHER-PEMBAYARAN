@@ -685,6 +685,42 @@ async def get_enhanced_dashboard(current_user: User = Depends(get_current_user))
     # Total amounts
     total_po_amount = sum(p.get('total_amount', 0) for p in pos)
     
+    # PO Warnings - Draft and Submitted > 2 weeks
+    two_weeks_ago = (datetime.now(timezone.utc) - timedelta(days=14)).isoformat()
+    four_weeks_ago = (datetime.now(timezone.utc) - timedelta(days=28)).isoformat()
+    
+    draft_warnings = []
+    submitted_warnings = []
+    
+    for po in pos:
+        po_date = po.get('po_date', '')
+        if isinstance(po_date, datetime):
+            po_date = po_date.isoformat()
+        
+        if po.get('status') == 'draft' and po_date < two_weeks_ago:
+            days_old = (datetime.now(timezone.utc) - datetime.fromisoformat(po_date.replace('Z', '+00:00') if 'Z' in po_date else po_date)).days
+            interval = "2-4 Minggu" if po_date >= four_weeks_ago else "> 4 Minggu"
+            draft_warnings.append({
+                "po_number": po.get('po_number'),
+                "po_date": po_date[:10],
+                "supplier_name": po.get('supplier_name'),
+                "total_amount": po.get('total_amount'),
+                "days_old": days_old,
+                "interval": interval
+            })
+        
+        if po.get('status') == 'submitted' and po_date < two_weeks_ago:
+            days_old = (datetime.now(timezone.utc) - datetime.fromisoformat(po_date.replace('Z', '+00:00') if 'Z' in po_date else po_date)).days
+            interval = "2-4 Minggu" if po_date >= four_weeks_ago else "> 4 Minggu"
+            submitted_warnings.append({
+                "po_number": po.get('po_number'),
+                "po_date": po_date[:10],
+                "supplier_name": po.get('supplier_name'),
+                "total_amount": po.get('total_amount'),
+                "days_old": days_old,
+                "interval": interval
+            })
+    
     return {
         "status_counts": status_counts,
         "ap_stats": ap_stats,
@@ -695,7 +731,11 @@ async def get_enhanced_dashboard(current_user: User = Depends(get_current_user))
         "monthly_data": monthly_data,
         "po_by_supplier": po_by_supplier,
         "po_by_company": po_by_company,
-        "total_amount": total_po_amount
+        "total_amount": total_po_amount,
+        "warnings": {
+            "draft": draft_warnings,
+            "submitted": submitted_warnings
+        }
     }
 
 @api_router.post("/purchase-orders", response_model=PurchaseOrder)
