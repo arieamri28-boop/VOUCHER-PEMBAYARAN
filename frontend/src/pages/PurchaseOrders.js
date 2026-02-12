@@ -70,6 +70,9 @@ export default function PurchaseOrders() {
   const [alasanReject, setAlasanReject] = useState(''); // Reason for reject
   const [sortField, setSortField] = useState('po_date'); // Default sort by date
   const [sortDirection, setSortDirection] = useState('desc'); // desc = newest first
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [itemToDelete, setItemToDelete] = useState(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
   const printRef = useRef(null);
   
   const today = new Date().toISOString().split('T')[0];
