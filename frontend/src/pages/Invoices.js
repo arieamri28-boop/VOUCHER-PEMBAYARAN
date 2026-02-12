@@ -1069,6 +1069,18 @@ export default function Invoices() {
                                 <span className="text-xs">Siap Proses</span>
                               </Button>
                             )}
+                            {/* Admin Delete Button */}
+                            {user?.role === 'admin' && (
+                              <Button
+                                size="sm"
+                                variant="destructive"
+                                onClick={() => openDeleteDialog(invoice)}
+                                data-testid={`delete-invoice-${invoice.id}`}
+                                title="Hapus Invoice"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -1081,6 +1093,17 @@ export default function Invoices() {
             )}
           </CardContent>
         </Card>
+
+        {/* Delete Confirmation Dialog */}
+        <DeleteConfirmDialog
+          open={deleteDialogOpen}
+          onOpenChange={setDeleteDialogOpen}
+          onConfirm={handleDelete}
+          title="Hapus Invoice"
+          description="Apakah Anda yakin ingin menghapus invoice ini? Tindakan ini tidak dapat dibatalkan dan akan dicatat dalam log penghapusan."
+          itemName={itemToDelete ? `${itemToDelete.invoice_number} - ${itemToDelete.supplier_name} - Rp ${itemToDelete.total_amount?.toLocaleString('id-ID')}` : ''}
+          loading={deleteLoading}
+        />
 
         {/* Edit Dialog */}
         <Dialog open={showEdit} onOpenChange={(open) => { setShowEdit(open); if (!open) resetForm(); }}>
