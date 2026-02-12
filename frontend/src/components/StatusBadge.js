@@ -1,4 +1,4 @@
-import { Clock, CheckCircle, XCircle, Loader2, Ban, FileText, Package, PackageCheck, PackageX, PackageMinus } from 'lucide-react';
+import { Clock, CheckCircle, XCircle, Loader2, Ban, FileText, Package, PackageCheck, PackageX, PackageMinus, CreditCard } from 'lucide-react';
 
 const statusConfig = {
   draft: {
@@ -51,6 +51,12 @@ const statusConfig = {
     label: 'Reject',
     className: 'bg-red-50 text-red-700 border-red-200',
     icon: PackageX
+  },
+  // AP status
+  proses_bayar: {
+    label: 'Proses Bayar',
+    className: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    icon: CreditCard
   }
 };
 
