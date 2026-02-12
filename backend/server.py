@@ -1863,10 +1863,24 @@ async def create_internal_payment_request(
     if not company:
         raise HTTPException(status_code=404, detail="Company not found")
     
-    # Get approval user (penerima) data
-    penerima = await db.users.find_one({"id": request_data.penerima_user_id, "role": "approval"}, {"_id": 0})
-    if not penerima:
-        raise HTTPException(status_code=404, detail="Approval user not found")
+    # Get penerima data - first try recipients collection, then fall back to approval users
+    penerima = await db.recipients.find_one({"id": request_data.penerima_user_id}, {"_id": 0})
+    if penerima:
+        penerima_nama = penerima.get("nama")
+        penerima_rekening = penerima.get("nomor_rekening")
+        penerima_bank = penerima.get("nama_bank")
+        penerima_wa = penerima.get("nomor_wa")
+        penerima_email = penerima.get("email")
+    else:
+        # Fall back to approval users
+        penerima = await db.users.find_one({"id": request_data.penerima_user_id, "role": "approval"}, {"_id": 0})
+        if not penerima:
+            raise HTTPException(status_code=404, detail="Penerima not found")
+        penerima_nama = penerima.get("name")
+        penerima_rekening = penerima.get("nomor_rekening")
+        penerima_bank = penerima.get("nama_bank")
+        penerima_wa = penerima.get("nomor_wa")
+        penerima_email = penerima.get("email")
     
     # Generate request number
     count = await db.internal_payment_requests.count_documents({})
