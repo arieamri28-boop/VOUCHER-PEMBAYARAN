@@ -153,16 +153,28 @@ Nominal Transaksi = Nilai Pengajuan - PPh Amount - Admin Bank
 - [x] Proses Bank with calculations
 - [x] Export TXT/Excel
 - [x] Upload Bukti Transaksi
+- [x] Admin Delete untuk semua transaksi
 
 ### P1 - Next
 - [ ] Integrasi Email untuk notifikasi bukti transaksi
 - [ ] Integrasi WhatsApp untuk notifikasi bukti transaksi
 - [ ] Auto-refresh setiap 5 jam untuk notifikasi PO
+- [ ] Refactoring backend (APIRouter) untuk skalabilitas
+- [ ] Refactoring frontend PaymentRequests.js
 
 ### P2 - Future
 - [ ] Batch upload bukti transaksi
 - [ ] Dashboard analytics untuk proses bank
 - [ ] Report generation
+
+## Admin Delete API Endpoints
+| Endpoint | Method | Feature |
+|----------|--------|---------|
+| /api/admin/transactions/{type}/{id} | DELETE | Hapus transaksi (admin only) |
+| /api/admin/deletion-logs | GET | Lihat riwayat penghapusan |
+| /api/admin/deletion-logs/{log_id} | GET | Detail log penghapusan |
+
+**Transaction Types:** purchase_order, invoice, invoice_full, payment_request, internal_payment_request, bank_process, supplier, company, recipient
 
 ## Known Mocked Features
 - Email notification - placeholder, not sent
