@@ -390,6 +390,17 @@ export default function UploadBukti() {
             )}
           </DialogContent>
         </Dialog>
+
+        {/* Delete Confirmation Dialog */}
+        <DeleteConfirmDialog
+          open={deleteDialogOpen}
+          onOpenChange={setDeleteDialogOpen}
+          onConfirm={handleDelete}
+          title="Hapus Data Transaksi"
+          description="Apakah Anda yakin ingin menghapus data ini? Tindakan ini tidak dapat dibatalkan dan akan dicatat dalam log penghapusan."
+          itemName={itemToDelete ? `${itemToDelete.request_number} - ${itemToDelete.penerima_nama} - Rp ${formatCurrency(itemToDelete.nominal_transaksi)}` : ''}
+          loading={deleteLoading}
+        />
       </div>
     </Layout>
   );
