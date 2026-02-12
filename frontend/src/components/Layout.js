@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { Button } from './ui/button';
-import { Menu, X, LogOut, Home, FileText, Receipt, DollarSign, Users } from 'lucide-react';
+import { Menu, X, LogOut, Home, FileText, Receipt, DollarSign, Users, UserCircle, Building2, Upload } from 'lucide-react';
 
 const roleColors = {
   purchasing: 'text-blue-600',
@@ -35,6 +35,9 @@ export default function Layout({ children }) {
     { name: 'Purchase Orders', path: '/purchase-orders', icon: FileText, roles: ['purchasing', 'gudang', 'account_payable', 'admin'] },
     { name: 'Invoices', path: '/invoices', icon: Receipt, roles: ['gudang', 'account_payable', 'admin'] },
     { name: 'Payment Requests', path: '/payment-requests', icon: DollarSign, roles: ['account_payable', 'approval', 'admin'] },
+    { name: 'Data Penerima', path: '/recipients', icon: UserCircle, roles: ['approval', 'admin'] },
+    { name: 'Proses Bank', path: '/bank-process', icon: Building2, roles: ['approval', 'admin'] },
+    { name: 'Upload Bukti', path: '/upload-bukti', icon: Upload, roles: ['approval', 'admin'] },
     { name: 'Users', path: '/users', icon: Users, roles: ['admin'] }
   ];
 
