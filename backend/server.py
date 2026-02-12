@@ -1094,10 +1094,15 @@ async def create_invoice_full(invoice_data: InvoiceFullCreate, current_user: Use
     if not company:
         raise HTTPException(status_code=404, detail="Company not found")
     
-    # Generate Invoice number with company abbreviation
-    company_abbr = generate_company_abbreviation(company['nama_perusahaan'])
-    company_inv_count = await db.invoices_full.count_documents({"company_id": invoice_data.company_id})
-    invoice_number = f"INV-{company_abbr}-{company_inv_count + 1:05d}"
+    # Use manual invoice number from user input
+    invoice_number = invoice_data.invoice_number.upper().strip()
+    if not invoice_number:
+        raise HTTPException(status_code=400, detail="Invoice number is required")
+    
+    # Check if invoice number already exists
+    existing_inv = await db.invoices_full.find_one({"invoice_number": invoice_number}, {"_id": 0})
+    if existing_inv:
+        raise HTTPException(status_code=400, detail=f"Invoice number {invoice_number} already exists")
     
     subtotal = sum(item.get('quantity', 0) * item.get('unit_price', 0) for item in invoice_data.items)
     ppn_amount = 0
