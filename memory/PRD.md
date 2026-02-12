@@ -7,7 +7,22 @@ Aplikasi multi-user billing dan payment dengan fitur Purchase Order (PO) creatio
 
 ### Completed - February 12, 2026
 
-#### Phase 8 - Bank Processing & Data Penerima (NEW)
+#### Phase 9 - Admin Delete Feature (NEW)
+**Fitur Penghapusan untuk Admin:**
+- [x] Endpoint DELETE `/api/admin/transactions/{type}/{id}` untuk menghapus transaksi
+- [x] Proteksi role: hanya admin yang bisa menghapus
+- [x] Log penghapusan tersimpan di database dengan data lengkap transaksi
+- [x] Endpoint GET `/api/admin/deletion-logs` untuk melihat riwayat penghapusan
+- [x] Input alasan penghapusan (opsional)
+- [x] Tipe transaksi yang bisa dihapus: purchase_order, invoice, invoice_full, payment_request, internal_payment_request, bank_process, supplier, company, recipient
+
+**Frontend:**
+- [x] Tombol delete merah (trash icon) di halaman Invoices, Purchase Orders, Payment Requests
+- [x] Tombol hanya muncul untuk user dengan role admin
+- [x] Dialog konfirmasi dengan detail transaksi dan input alasan
+- [x] Komponen reusable `DeleteConfirmDialog.js`
+
+#### Phase 8 - Bank Processing & Data Penerima
 **Menu Data Penerima:**
 - [x] CRUD data penerima (Nama, No. Rekening, Nama Bank, Kode Bank, No. WA, Email, Kota)
 - [x] Akses: Admin dan Approval user
