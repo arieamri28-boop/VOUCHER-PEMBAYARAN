@@ -6,7 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
 import axios from 'axios';
 import { 
   FileText, Clock, CheckCircle, Package, Building2, 
-  PackageCheck, PackageX, PackageMinus, Receipt, CreditCard, AlertTriangle
+  PackageCheck, PackageX, PackageMinus, Receipt, CreditCard, AlertTriangle,
+  Timer, AlertCircle
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -15,7 +16,7 @@ const API_URL = process.env.REACT_APP_BACKEND_URL + '/api';
 const roleMessages = {
   purchasing: 'Kelola Purchase Orders Anda',
   gudang: 'Kelola Penerimaan Barang dan Invoice',
-  account_payable: 'Kelola Pengajuan Pembayaran dari Invoice',
+  account_payable: 'Kelola Pembayaran Invoice',
   internal: 'Ajukan Pembayaran Internal',
   approval: 'Setujui Pembayaran yang Diajukan',
   admin: 'Kelola Sistem dan Pengguna'
@@ -53,11 +54,16 @@ export default function Dashboard() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [enhancedStats, setEnhancedStats] = useState(null);
+  const [apDashboard, setApDashboard] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetchEnhancedDashboard();
-  }, []);
+    if (user?.role === 'account_payable') {
+      fetchApDashboard();
+    } else {
+      fetchEnhancedDashboard();
+    }
+  }, [user?.role]);
 
   const fetchEnhancedDashboard = async () => {
     try {
@@ -65,6 +71,18 @@ export default function Dashboard() {
       setEnhancedStats(response.data);
     } catch (error) {
       console.error('Failed to fetch enhanced dashboard:', error);
+      toast.error('Gagal memuat dashboard');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchApDashboard = async () => {
+    try {
+      const response = await axios.get(`${API_URL}/dashboard/ap`);
+      setApDashboard(response.data);
+    } catch (error) {
+      console.error('Failed to fetch AP dashboard:', error);
       toast.error('Gagal memuat dashboard');
     } finally {
       setLoading(false);
@@ -81,6 +99,198 @@ export default function Dashboard() {
     );
   }
 
+  // AP Dashboard
+  if (user?.role === 'account_payable' && apDashboard) {
+    const umurHutang = apDashboard.umur_hutang || {};
+    const summary = apDashboard.summary || {};
+
+    return (
+      <Layout>
+        <div data-testid="dashboard-ap" className="space-y-6">
+          {/* Welcome Banner */}
+          <div className={`bg-gradient-to-r ${roleColors[user?.role]} text-white rounded-lg p-6 shadow-lg`}>
+            <h2 className="text-2xl font-bold mb-1" style={{ fontFamily: 'Manrope, sans-serif' }}>
+              Selamat Datang, {user?.name}!
+            </h2>
+            <p className="text-emerald-50" style={{ fontFamily: 'DM Sans, sans-serif' }}>
+              {roleMessages[user?.role]}
+            </p>
+          </div>
+
+          {/* Summary Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <Card className="border-l-4 border-l-blue-500">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium text-slate-600">Total Invoice</CardTitle>
+                <Receipt className="h-5 w-5 text-blue-600" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-blue-600" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
+                  {summary.total_invoices || 0}
+                </div>
+                <p className="text-xs text-slate-500 mt-1">
+                  Rp {(summary.total_amount || 0).toLocaleString('id-ID')}
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card className="border-l-4 border-l-green-500">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium text-slate-600">Dalam Batas</CardTitle>
+                <CheckCircle className="h-5 w-5 text-green-600" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-green-600" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
+                  {umurHutang.dalam_batas?.count || 0}
+                </div>
+                <p className="text-xs text-slate-500 mt-1">0-7 hari</p>
+              </CardContent>
+            </Card>
+
+            <Card className="border-l-4 border-l-amber-500">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium text-slate-600">Pemantauan</CardTitle>
+                <Timer className="h-5 w-5 text-amber-600" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-amber-600" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
+                  {umurHutang.pemantauan?.count || 0}
+                </div>
+                <p className="text-xs text-slate-500 mt-1">8-14 hari</p>
+              </CardContent>
+            </Card>
+
+            <Card className="border-l-4 border-l-red-500">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium text-slate-600">Lewat Batas</CardTitle>
+                <AlertCircle className="h-5 w-5 text-red-600" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-red-600" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
+                  {umurHutang.lewat_batas?.count || 0}
+                </div>
+                <p className="text-xs text-slate-500 mt-1">&gt; 15 hari</p>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Proses Bayar Card */}
+          <Card className="border-l-4 border-l-indigo-500">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium text-slate-600">Proses Bayar</CardTitle>
+              <CreditCard className="h-5 w-5 text-indigo-600" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-indigo-600" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
+                {summary.proses_bayar_count || 0}
+              </div>
+              <p className="text-xs text-slate-500 mt-1">
+                Rp {(summary.proses_bayar_amount || 0).toLocaleString('id-ID')}
+              </p>
+            </CardContent>
+          </Card>
+
+          {/* Umur Hutang Details */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Dalam Batas */}
+            <Card className="border-t-4 border-t-green-500">
+              <CardHeader className="pb-2">
+                <CardTitle className="flex items-center gap-2 text-lg text-green-700">
+                  <CheckCircle className="h-5 w-5" />
+                  DALAM BATAS (0-7 hari)
+                </CardTitle>
+                <p className="text-sm text-slate-500">
+                  Total: Rp {(umurHutang.dalam_batas?.total_amount || 0).toLocaleString('id-ID')}
+                </p>
+              </CardHeader>
+              <CardContent>
+                {umurHutang.dalam_batas?.data?.length > 0 ? (
+                  <div className="space-y-2 max-h-64 overflow-y-auto">
+                    {umurHutang.dalam_batas.data.map((inv, idx) => (
+                      <div key={idx} className="bg-green-50 p-2 rounded text-sm border border-green-200">
+                        <div className="flex justify-between">
+                          <span className="font-mono font-semibold">{inv.invoice_number}</span>
+                          <span className="text-green-700">{inv.umur_hari} hari</span>
+                        </div>
+                        <div className="text-xs text-slate-600 mt-1">{inv.supplier_name}</div>
+                        <div className="text-xs font-mono text-right mt-1">Rp {inv.total_amount?.toLocaleString('id-ID')}</div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-slate-500 text-center py-4">Tidak ada data</p>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Pemantauan */}
+            <Card className="border-t-4 border-t-amber-500">
+              <CardHeader className="pb-2">
+                <CardTitle className="flex items-center gap-2 text-lg text-amber-700">
+                  <Timer className="h-5 w-5" />
+                  PEMANTAUAN (8-14 hari)
+                </CardTitle>
+                <p className="text-sm text-slate-500">
+                  Total: Rp {(umurHutang.pemantauan?.total_amount || 0).toLocaleString('id-ID')}
+                </p>
+              </CardHeader>
+              <CardContent>
+                {umurHutang.pemantauan?.data?.length > 0 ? (
+                  <div className="space-y-2 max-h-64 overflow-y-auto">
+                    {umurHutang.pemantauan.data.map((inv, idx) => (
+                      <div key={idx} className="bg-amber-50 p-2 rounded text-sm border border-amber-200">
+                        <div className="flex justify-between">
+                          <span className="font-mono font-semibold">{inv.invoice_number}</span>
+                          <span className="text-amber-700">{inv.umur_hari} hari</span>
+                        </div>
+                        <div className="text-xs text-slate-600 mt-1">{inv.supplier_name}</div>
+                        <div className="text-xs font-mono text-right mt-1">Rp {inv.total_amount?.toLocaleString('id-ID')}</div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-slate-500 text-center py-4">Tidak ada data</p>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Lewat Batas */}
+            <Card className="border-t-4 border-t-red-500">
+              <CardHeader className="pb-2">
+                <CardTitle className="flex items-center gap-2 text-lg text-red-700">
+                  <AlertCircle className="h-5 w-5" />
+                  LEWAT BATAS (&gt; 15 hari)
+                </CardTitle>
+                <p className="text-sm text-slate-500">
+                  Total: Rp {(umurHutang.lewat_batas?.total_amount || 0).toLocaleString('id-ID')}
+                </p>
+              </CardHeader>
+              <CardContent>
+                {umurHutang.lewat_batas?.data?.length > 0 ? (
+                  <div className="space-y-2 max-h-64 overflow-y-auto">
+                    {umurHutang.lewat_batas.data.map((inv, idx) => (
+                      <div key={idx} className="bg-red-50 p-2 rounded text-sm border border-red-200">
+                        <div className="flex justify-between">
+                          <span className="font-mono font-semibold">{inv.invoice_number}</span>
+                          <span className="text-red-700 font-bold">{inv.umur_hari} hari</span>
+                        </div>
+                        <div className="text-xs text-slate-600 mt-1">{inv.supplier_name}</div>
+                        <div className="text-xs font-mono text-right mt-1">Rp {inv.total_amount?.toLocaleString('id-ID')}</div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-slate-500 text-center py-4">Tidak ada data</p>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </Layout>
+    );
+  }
+
+  // Regular Dashboard (Purchasing, Gudang, Admin)
   const stats = enhancedStats?.status_counts || {};
   const apStats = enhancedStats?.ap_stats || {};
   const poBySupplier = enhancedStats?.po_by_supplier || [];
