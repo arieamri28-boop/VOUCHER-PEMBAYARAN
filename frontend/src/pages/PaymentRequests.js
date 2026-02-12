@@ -326,8 +326,8 @@ export default function PaymentRequests() {
         {/* Payment Requests from Internal users */}
         <Card>
           <CardHeader>
-            <CardTitle>Daftar Payment Requests (Internal)</CardTitle>
-            <p className="text-sm text-slate-500">Payment request dari user Internal</p>
+            <CardTitle>Daftar Payment Requests (Legacy)</CardTitle>
+            <p className="text-sm text-slate-500">Payment request lama</p>
           </CardHeader>
           <CardContent>
             {requests.length > 0 ? (
@@ -403,6 +403,94 @@ export default function PaymentRequests() {
             )}
           </CardContent>
         </Card>
+
+        {/* Internal Payment Requests - For approval and admin users */}
+        {(user?.role === 'approval' || user?.role === 'admin') && (
+          <Card className="border-l-4 border-l-purple-500">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <FileText className="h-5 w-5 text-purple-600" />
+                Internal Payment Requests
+              </CardTitle>
+              <p className="text-sm text-slate-500">Payment request dari user Internal (Proses Bayar)</p>
+            </CardHeader>
+            <CardContent>
+              {internalRequests.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full">
+                    <thead>
+                      <tr className="bg-slate-50 text-left">
+                        <th className="px-4 py-3 text-sm font-semibold">Request Number</th>
+                        <th className="px-4 py-3 text-sm font-semibold">Tipe Request</th>
+                        <th className="px-4 py-3 text-sm font-semibold">Perusahaan</th>
+                        <th className="px-4 py-3 text-sm font-semibold">Amount</th>
+                        <th className="px-4 py-3 text-sm font-semibold">Penerima</th>
+                        <th className="px-4 py-3 text-sm font-semibold">Status</th>
+                        <th className="px-4 py-3 text-sm font-semibold">Requested By</th>
+                        <th className="px-4 py-3 text-sm font-semibold">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {internalRequests.map((request) => (
+                        <tr key={request.id} className="border-b hover:bg-slate-50" data-testid={`internal-request-row-${request.id}`}>
+                          <td className="px-4 py-3 font-mono text-sm font-semibold">{request.request_number}</td>
+                          <td className="px-4 py-3 text-sm">{request.tipe_request}</td>
+                          <td className="px-4 py-3 text-sm">{request.company_name}</td>
+                          <td className="px-4 py-3 font-mono">Rp {request.amount?.toLocaleString('id-ID')}</td>
+                          <td className="px-4 py-3 text-sm">{request.penerima_nama}</td>
+                          <td className="px-4 py-3"><StatusBadge status={request.status} /></td>
+                          <td className="px-4 py-3 text-sm">{request.created_by_name}</td>
+                          <td className="px-4 py-3">
+                            <div className="flex gap-2">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => { setSelectedInternalRequest(request); setShowInternalDetail(true); }}
+                                data-testid={`view-internal-request-${request.id}`}
+                              >
+                                <Eye className="h-4 w-4" />
+                              </Button>
+                              {user?.role === 'approval' && request.status === 'proses_bayar' && (
+                                <>
+                                  <Button
+                                    size="sm"
+                                    className="bg-emerald-600 hover:bg-emerald-700"
+                                    onClick={() => {
+                                      setSelectedInternalRequest(request);
+                                      setApprovalAction('approve');
+                                      setShowInternalApproval(true);
+                                    }}
+                                    data-testid={`approve-internal-${request.id}`}
+                                  >
+                                    <CheckCircle className="h-4 w-4" />
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="destructive"
+                                    onClick={() => {
+                                      setSelectedInternalRequest(request);
+                                      setApprovalAction('reject');
+                                      setShowInternalApproval(true);
+                                    }}
+                                    data-testid={`reject-internal-${request.id}`}
+                                  >
+                                    <XCircle className="h-4 w-4" />
+                                  </Button>
+                                </>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="text-slate-500 text-center py-8">Belum ada internal payment request</p>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
         {/* Invoice Detail Dialog */}
         <Dialog open={showInvoiceDetail} onOpenChange={setShowInvoiceDetail}>
