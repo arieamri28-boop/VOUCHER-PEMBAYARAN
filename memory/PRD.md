@@ -7,27 +7,27 @@ Aplikasi multi-user billing dan payment dengan fitur Purchase Order (PO) creatio
 
 ### Completed - February 12, 2026
 
-#### Update PO Partial User Gudang
-- [x] **Edit Harga:** Penerimaan barang partial bisa edit harga dan qty
-- [x] **Auto-Complete:** Semua item dicentang → status "Diterima" (atau "Diterima Adj" jika ada perubahan)
-- [x] **Tombol Hilang:** Tombol Partial, Sesuai, Tidak Sesuai, Reject hilang setelah PO complete
-- [x] **Pilihan Cetak:** Dialog pilihan cetak PO atau TTB (Tanda Terima Barang)
+#### Update Invoice Number Manual
+- [x] **Submit AP dari PO:** Nomor invoice diinput manual (bukan auto-generate)
+- [x] **Menu Invoices:** Nomor invoice diinput manual saat create
+- [x] **Tombol Submit Invoice:** Sama dengan fungsi Submit AP (kirim ke user AP)
+- [x] **Validasi:** Cek nomor invoice tidak duplikat
 
-#### Update Dashboard User Gudang & Purchasing
-- [x] **Hapus tombol bawah:** Tidak ada tombol "Lihat Semua PO", "Lihat Invoice", "Kelola Supplier"
-- [x] **Dashboard Purchasing:** Hanya menampilkan:
-  - Stats: Total PO, Draft, Diterima, Diterima Adj, Partial, Reject
-  - AP Stats: Submit ke AP, Diproses, Dibayarkan
-  - Charts: PO per Supplier (Top 10), PO per Perusahaan (Top 10)
-- [x] **Hapus:** Grafik Line per bulan, Total Nilai PO, Selisih PO
+#### Update PO Partial User Gudang
+- [x] Edit harga dan qty pada penerimaan partial
+- [x] Semua item dicentang → status "Diterima" / "Diterima (Adj)"
+- [x] Tombol gudang hilang setelah PO complete
+- [x] Pilihan cetak: PO atau TTB
+
+#### Dashboard Simplified
+- [x] Hapus tombol bawah (Lihat Semua PO, dll)
+- [x] Hapus grafik line, Total Nilai PO, Selisih PO
+- [x] Hanya tampilkan: Stats, AP Stats, Top 10 charts
 
 ### Previously Completed
 - Fitur Penerimaan Barang Gudang (Sesuai, Tidak Sesuai, Reject)
 - Partial Delivery dengan checkbox per item
-- Submit to AP (auto-create Invoice)
-- Sorting di PO List (Tanggal, Supplier, Perusahaan, Status)
-- Enhanced Dashboard dengan stats lengkap
-- Halaman Invoice dengan format sama PO
+- Sorting di PO List
 - Print PDF untuk PO dan TTB
 
 ## Architecture
@@ -38,36 +38,39 @@ Aplikasi multi-user billing dan payment dengan fitur Purchase Order (PO) creatio
 │   └── server.py          # FastAPI with all endpoints
 ├── frontend/
 │   ├── src/
-│   │   ├── components/
-│   │   │   ├── StatusBadge.js    # diterima, diterima_adj, diterima_partial, reject
-│   │   │   └── ui/               # Shadcn components
 │   │   ├── pages/
-│   │   │   ├── Dashboard.js      # Simplified dashboard
-│   │   │   ├── PurchaseOrders.js # With partial edit, print options
-│   │   │   └── Invoices.js       # Full format
-│   │   └── contexts/
+│   │   │   ├── Dashboard.js      # Simplified
+│   │   │   ├── PurchaseOrders.js # With partial, print options
+│   │   │   └── Invoices.js       # Manual invoice number
+│   │   └── components/
 └── memory/
 ```
 
+## API Changes
+
+| Endpoint | Change |
+|----------|--------|
+| /api/purchase-orders/{id}/submit-to-ap | Added `invoice_number` field (manual) |
+| /api/invoices-full | Added `invoice_number` field (manual) |
+
 ## Test Credentials
-- purchasing@test.com / password123 (role: purchasing)
-- gudang@test.com / password123 (role: gudang)
+- purchasing@test.com / password123
+- gudang@test.com / password123
 
 ## Prioritized Backlog
 
 ### P0 - Completed ✅
-- [x] Update PO Partial (edit harga, auto-complete, pilihan cetak)
-- [x] Simplify Dashboard (gudang & purchasing)
+- [x] Manual invoice number
+- [x] Submit AP dari Invoice
 
-### P1 - Next
-- [ ] Integrasi Email - Kirim PDF PO ke supplier via email
-- [ ] Integrasi WhatsApp - Notifikasi via WA ke supplier
+### P1 - Next (User belum memilih)
+- [ ] Notifikasi real-time (in-app bell icon)
+- [ ] Push notification di HP (PWA + Firebase)
 
 ### P2 - Future
-- [ ] Role-based access control refinement
-- [ ] Export to PDF/Excel (batch)
-- [ ] Notification system
+- [ ] Integrasi Email
+- [ ] Integrasi WhatsApp
 
 ## Known Mocked Features
-- Email notification (SendGrid) - field captured, not sent
+- Email notification - field captured, not sent
 - WhatsApp notification - field captured, not sent
