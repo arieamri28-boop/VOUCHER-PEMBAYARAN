@@ -252,6 +252,7 @@ export default function UploadBukti() {
                       <th className="px-4 py-2 font-semibold">Bukti</th>
                       <th className="px-4 py-2 font-semibold">Uploaded</th>
                       <th className="px-4 py-2 font-semibold">Kirim Notifikasi</th>
+                      {user?.role === 'admin' && <th className="px-4 py-2 font-semibold">Hapus</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -305,6 +306,19 @@ export default function UploadBukti() {
                             </Button>
                           </div>
                         </td>
+                        {user?.role === 'admin' && (
+                          <td className="px-4 py-2">
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                              onClick={() => openDeleteDialog(item)}
+                              data-testid={`delete-uploaded-${item.id}`}
+                              title="Hapus"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
