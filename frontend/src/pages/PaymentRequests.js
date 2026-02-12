@@ -37,6 +37,11 @@ export default function PaymentRequests() {
   // Bank selection state
   const [bankSelections, setBankSelections] = useState({}); // { requestId: 'BSI' | 'BRI' }
   const [processingBank, setProcessingBank] = useState(false);
+  // Delete state
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [itemToDelete, setItemToDelete] = useState(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [deleteType, setDeleteType] = useState(''); // internal_payment_request, invoice_full
   const [formData, setFormData] = useState({
     request_type: 'invoice',
     invoice_id: '',
