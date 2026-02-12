@@ -1973,6 +1973,546 @@ async def approve_internal_payment_request(
     updated_request = await db.internal_payment_requests.find_one({"id": request_id}, {"_id": 0})
     return updated_request
 
+# =====================
+# RECIPIENT (PENERIMA) ENDPOINTS
+# =====================
+
+@api_router.post("/recipients")
+async def create_recipient(recipient_data: RecipientCreate, current_user: User = Depends(get_current_user)):
+    """Create a new recipient - Admin and Approval only"""
+    if current_user.role not in ["admin", "approval"]:
+        raise HTTPException(status_code=403, detail="Only admin/approval users can manage recipients")
+    
+    now = datetime.now(timezone.utc)
+    recipient = {
+        "id": str(uuid.uuid4()),
+        "nama": recipient_data.nama,
+        "nomor_rekening": recipient_data.nomor_rekening,
+        "nama_bank": recipient_data.nama_bank,
+        "kode_bank": recipient_data.kode_bank,
+        "nomor_wa": recipient_data.nomor_wa,
+        "email": recipient_data.email,
+        "alamat": recipient_data.alamat,
+        "kota": recipient_data.kota,
+        "is_active": True,
+        "created_by": current_user.id,
+        "created_by_name": current_user.name,
+        "created_at": now.isoformat(),
+        "updated_at": now.isoformat()
+    }
+    
+    await db.recipients.insert_one(recipient)
+    recipient.pop('_id', None)
+    return recipient
+
+@api_router.get("/recipients")
+async def get_recipients(current_user: User = Depends(get_current_user)):
+    """Get all recipients - Admin, Approval, and Internal users"""
+    if current_user.role not in ["admin", "approval", "internal"]:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    recipients = await db.recipients.find({"is_active": True}, {"_id": 0}).to_list(1000)
+    return recipients
+
+@api_router.get("/recipients/{recipient_id}")
+async def get_recipient(recipient_id: str, current_user: User = Depends(get_current_user)):
+    """Get single recipient"""
+    if current_user.role not in ["admin", "approval", "internal"]:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    recipient = await db.recipients.find_one({"id": recipient_id}, {"_id": 0})
+    if not recipient:
+        raise HTTPException(status_code=404, detail="Recipient not found")
+    return recipient
+
+@api_router.put("/recipients/{recipient_id}")
+async def update_recipient(recipient_id: str, recipient_data: RecipientUpdate, current_user: User = Depends(get_current_user)):
+    """Update recipient - Admin and Approval only"""
+    if current_user.role not in ["admin", "approval"]:
+        raise HTTPException(status_code=403, detail="Only admin/approval users can manage recipients")
+    
+    recipient = await db.recipients.find_one({"id": recipient_id}, {"_id": 0})
+    if not recipient:
+        raise HTTPException(status_code=404, detail="Recipient not found")
+    
+    update_data = {k: v for k, v in recipient_data.model_dump().items() if v is not None}
+    update_data["updated_at"] = datetime.now(timezone.utc).isoformat()
+    
+    await db.recipients.update_one({"id": recipient_id}, {"$set": update_data})
+    
+    updated = await db.recipients.find_one({"id": recipient_id}, {"_id": 0})
+    return updated
+
+@api_router.delete("/recipients/{recipient_id}")
+async def delete_recipient(recipient_id: str, current_user: User = Depends(get_current_user)):
+    """Soft delete recipient - Admin and Approval only"""
+    if current_user.role not in ["admin", "approval"]:
+        raise HTTPException(status_code=403, detail="Only admin/approval users can manage recipients")
+    
+    result = await db.recipients.update_one(
+        {"id": recipient_id}, 
+        {"$set": {"is_active": False, "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Recipient not found")
+    return {"message": "Recipient deleted"}
+
+# =====================
+# BANK PROCESS ENDPOINTS
+# =====================
+
+@api_router.post("/bank-process/select")
+async def select_bank_for_payment(selections: List[BankSelection], current_user: User = Depends(get_current_user)):
+    """Select bank (BSI/BRI) for payment requests - creates entries in bank_process collection"""
+    if current_user.role not in ["admin", "approval"]:
+        raise HTTPException(status_code=403, detail="Only admin/approval users can process bank payments")
+    
+    now = datetime.now(timezone.utc)
+    created_items = []
+    
+    for selection in selections:
+        # Get source data based on type
+        if selection.request_type == "internal":
+            source = await db.internal_payment_requests.find_one({"id": selection.request_id}, {"_id": 0})
+            if not source:
+                continue
+            
+            # Check if already selected
+            existing = await db.bank_process.find_one({
+                "source_id": selection.request_id,
+                "source_type": "internal"
+            }, {"_id": 0})
+            if existing:
+                continue
+            
+            # Get recipient data
+            recipient = await db.recipients.find_one({"nama": source.get("penerima_nama")}, {"_id": 0})
+            
+            bank_item = {
+                "id": str(uuid.uuid4()),
+                "source_id": selection.request_id,
+                "source_type": "internal",
+                "request_number": source.get("request_number"),
+                "tipe_request": source.get("tipe_request"),
+                "company_id": source.get("company_id"),
+                "company_name": source.get("company_name"),
+                "penerima_nama": source.get("penerima_nama"),
+                "penerima_rekening": source.get("penerima_rekening") or (recipient.get("nomor_rekening") if recipient else ""),
+                "penerima_bank": source.get("penerima_bank") or (recipient.get("nama_bank") if recipient else ""),
+                "penerima_kode_bank": recipient.get("kode_bank") if recipient else None,
+                "penerima_email": source.get("penerima_email") or (recipient.get("email") if recipient else ""),
+                "penerima_kota": recipient.get("kota") if recipient else "MAKASSAR",
+                "nilai_pengajuan": source.get("amount", 0),
+                "nilai_sebelum_ppn": source.get("amount", 0),  # Internal requests don't have PPN
+                "ppn_amount": 0,
+                "bank_type": selection.bank_type,
+                "admin_bank": 0,
+                "pph_type": None,
+                "pph_percentage": 0,
+                "pph_amount": 0,
+                "nominal_transaksi": source.get("amount", 0),
+                "status": "selected",
+                "selected_at": now.isoformat(),
+                "selected_by": current_user.id,
+                "selected_by_name": current_user.name,
+                "created_at": now.isoformat(),
+                "updated_at": now.isoformat()
+            }
+            
+        else:  # invoice
+            source = await db.invoices_full.find_one({"id": selection.request_id}, {"_id": 0})
+            if not source:
+                continue
+            
+            # Check if already selected
+            existing = await db.bank_process.find_one({
+                "source_id": selection.request_id,
+                "source_type": "invoice"
+            }, {"_id": 0})
+            if existing:
+                continue
+            
+            # Get supplier/recipient data
+            supplier = source.get("supplier_data", {})
+            
+            bank_item = {
+                "id": str(uuid.uuid4()),
+                "source_id": selection.request_id,
+                "source_type": "invoice",
+                "request_number": source.get("invoice_number"),
+                "tipe_request": "INVOICE",
+                "company_id": source.get("company_id"),
+                "company_name": source.get("company_name"),
+                "penerima_nama": source.get("supplier_name"),
+                "penerima_rekening": supplier.get("nomor_rekening", ""),
+                "penerima_bank": supplier.get("nama_bank", ""),
+                "penerima_kode_bank": None,
+                "penerima_email": supplier.get("email", ""),
+                "penerima_kota": "MAKASSAR",
+                "nilai_pengajuan": source.get("total_amount", 0),
+                "nilai_sebelum_ppn": source.get("subtotal", source.get("total_amount", 0)),
+                "ppn_amount": source.get("ppn_amount", 0),
+                "bank_type": selection.bank_type,
+                "admin_bank": 0,
+                "pph_type": None,
+                "pph_percentage": 0,
+                "pph_amount": 0,
+                "nominal_transaksi": source.get("total_amount", 0),
+                "status": "selected",
+                "selected_at": now.isoformat(),
+                "selected_by": current_user.id,
+                "selected_by_name": current_user.name,
+                "created_at": now.isoformat(),
+                "updated_at": now.isoformat()
+            }
+        
+        await db.bank_process.insert_one(bank_item)
+        bank_item.pop('_id', None)
+        created_items.append(bank_item)
+        
+        # Update source status
+        if selection.request_type == "internal":
+            await db.internal_payment_requests.update_one(
+                {"id": selection.request_id},
+                {"$set": {"bank_selected": selection.bank_type, "updated_at": now.isoformat()}}
+            )
+        else:
+            await db.invoices_full.update_one(
+                {"id": selection.request_id},
+                {"$set": {"bank_selected": selection.bank_type, "updated_at": now.isoformat()}}
+            )
+    
+    return {"message": f"Created {len(created_items)} bank process items", "items": created_items}
+
+@api_router.get("/bank-process")
+async def get_bank_process_items(bank_type: Optional[str] = None, status: Optional[str] = None, current_user: User = Depends(get_current_user)):
+    """Get bank process items - filtered by bank type and status"""
+    if current_user.role not in ["admin", "approval"]:
+        raise HTTPException(status_code=403, detail="Only admin/approval users can access bank process")
+    
+    query = {}
+    if bank_type:
+        query["bank_type"] = bank_type
+    if status:
+        query["status"] = status
+    
+    items = await db.bank_process.find(query, {"_id": 0}).to_list(1000)
+    return items
+
+@api_router.put("/bank-process/{item_id}")
+async def update_bank_process_item(item_id: str, update_data: BankProcessUpdate, current_user: User = Depends(get_current_user)):
+    """Update bank process item (admin_bank, pph_type, pph_percentage)"""
+    if current_user.role not in ["admin", "approval"]:
+        raise HTTPException(status_code=403, detail="Only admin/approval users can update bank process")
+    
+    item = await db.bank_process.find_one({"id": item_id}, {"_id": 0})
+    if not item:
+        raise HTTPException(status_code=404, detail="Bank process item not found")
+    
+    update_dict = {}
+    
+    if update_data.admin_bank is not None:
+        update_dict["admin_bank"] = update_data.admin_bank
+    
+    if update_data.pph_type is not None:
+        update_dict["pph_type"] = update_data.pph_type
+    
+    if update_data.pph_percentage is not None:
+        update_dict["pph_percentage"] = update_data.pph_percentage
+    
+    # Recalculate PPh amount and nominal transaksi
+    admin_bank = update_data.admin_bank if update_data.admin_bank is not None else item.get("admin_bank", 0)
+    pph_percentage = update_data.pph_percentage if update_data.pph_percentage is not None else item.get("pph_percentage", 0)
+    nilai_sebelum_ppn = item.get("nilai_sebelum_ppn", item.get("nilai_pengajuan", 0))
+    nilai_pengajuan = item.get("nilai_pengajuan", 0)
+    
+    pph_amount = (pph_percentage / 100) * nilai_sebelum_ppn
+    nominal_transaksi = nilai_pengajuan - pph_amount - admin_bank
+    
+    update_dict["pph_amount"] = pph_amount
+    update_dict["nominal_transaksi"] = nominal_transaksi
+    update_dict["updated_at"] = datetime.now(timezone.utc).isoformat()
+    
+    await db.bank_process.update_one({"id": item_id}, {"$set": update_dict})
+    
+    updated = await db.bank_process.find_one({"id": item_id}, {"_id": 0})
+    return updated
+
+@api_router.delete("/bank-process/{item_id}")
+async def remove_bank_selection(item_id: str, current_user: User = Depends(get_current_user)):
+    """Remove item from bank process (unselect)"""
+    if current_user.role not in ["admin", "approval"]:
+        raise HTTPException(status_code=403, detail="Only admin/approval users can manage bank process")
+    
+    item = await db.bank_process.find_one({"id": item_id}, {"_id": 0})
+    if not item:
+        raise HTTPException(status_code=404, detail="Bank process item not found")
+    
+    # Remove bank_selected from source
+    if item.get("source_type") == "internal":
+        await db.internal_payment_requests.update_one(
+            {"id": item.get("source_id")},
+            {"$unset": {"bank_selected": ""}}
+        )
+    else:
+        await db.invoices_full.update_one(
+            {"id": item.get("source_id")},
+            {"$unset": {"bank_selected": ""}}
+        )
+    
+    await db.bank_process.delete_one({"id": item_id})
+    return {"message": "Bank selection removed"}
+
+# =====================
+# EXPORT ENDPOINTS
+# =====================
+
+@api_router.post("/bank-process/export/{bank_type}")
+async def export_bank_process(bank_type: str, current_user: User = Depends(get_current_user)):
+    """Export bank process items to Excel (BRI) or TXT (BSI) and move to upload section"""
+    if current_user.role not in ["admin", "approval"]:
+        raise HTTPException(status_code=403, detail="Only admin/approval users can export")
+    
+    if bank_type not in ["BSI", "BRI"]:
+        raise HTTPException(status_code=400, detail="Invalid bank type")
+    
+    # Get items to export (status = selected)
+    items = await db.bank_process.find({
+        "bank_type": bank_type,
+        "status": "selected"
+    }, {"_id": 0}).to_list(1000)
+    
+    if not items:
+        raise HTTPException(status_code=404, detail="No items to export")
+    
+    now = datetime.now(timezone.utc)
+    
+    # Get company data for debit account
+    companies_cache = {}
+    for item in items:
+        if item.get("company_id") not in companies_cache:
+            company = await db.companies.find_one({"id": item.get("company_id")}, {"_id": 0})
+            if company:
+                companies_cache[item.get("company_id")] = company
+    
+    if bank_type == "BRI":
+        # Create Excel file
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "BRI Payment"
+        
+        # BRI Header row
+        headers = [
+            "No", "CustRefNo", "InstructionCode", "ValueDate", "Debit Account", 
+            "Sender Name", "BenBankIdentifier", "Credit Account", "Beneficiary Name",
+            "Beneficiary Address", "Amount", "Currency", "TrxRemark", "Notification",
+            "Charge Type", "FxCode", "Rate", "Voucher Code", "Sender Address",
+            "Ben Mobile Number", "Sender Country Code", "Beneficiary Country Code",
+            "BenBankName", "BenBankAddress", "BenBankCountryCode"
+        ]
+        
+        # Write headers
+        for col, header in enumerate(headers, 1):
+            cell = ws.cell(row=1, column=col, value=header)
+            cell.font = Font(bold=True)
+            cell.fill = PatternFill(start_color="CCCCCC", end_color="CCCCCC", fill_type="solid")
+        
+        # Write data rows
+        for row_num, item in enumerate(items, 2):
+            company = companies_cache.get(item.get("company_id"), {})
+            
+            ws.cell(row=row_num, column=1, value=row_num - 1)  # No
+            ws.cell(row=row_num, column=2, value=item.get("request_number", ""))  # CustRefNo
+            ws.cell(row=row_num, column=3, value="BIF")  # InstructionCode
+            ws.cell(row=row_num, column=4, value=now.strftime("%Y%m%d"))  # ValueDate
+            ws.cell(row=row_num, column=5, value=company.get("nomor_rekening", ""))  # Debit Account
+            ws.cell(row=row_num, column=6, value=company.get("nama_perusahaan", ""))  # Sender Name
+            ws.cell(row=row_num, column=7, value=item.get("penerima_kode_bank", ""))  # BenBankIdentifier
+            ws.cell(row=row_num, column=8, value=item.get("penerima_rekening", ""))  # Credit Account
+            ws.cell(row=row_num, column=9, value=item.get("penerima_nama", ""))  # Beneficiary Name
+            ws.cell(row=row_num, column=10, value=item.get("penerima_kota", "MAKASSAR"))  # Beneficiary Address
+            ws.cell(row=row_num, column=11, value=item.get("nominal_transaksi", 0))  # Amount
+            ws.cell(row=row_num, column=12, value="IDR")  # Currency
+            ws.cell(row=row_num, column=13, value=f"{item.get('tipe_request', '')} {item.get('request_number', '')}")  # TrxRemark
+            ws.cell(row=row_num, column=14, value="0")  # Notification
+            ws.cell(row=row_num, column=15, value="OUR")  # Charge Type
+            ws.cell(row=row_num, column=16, value="")  # FxCode
+            ws.cell(row=row_num, column=17, value="")  # Rate
+            ws.cell(row=row_num, column=18, value="")  # Voucher Code
+            ws.cell(row=row_num, column=19, value=item.get("penerima_kota", "MAKASSAR"))  # Sender Address
+            ws.cell(row=row_num, column=20, value="")  # Ben Mobile Number
+            ws.cell(row=row_num, column=21, value="ID")  # Sender Country Code
+            ws.cell(row=row_num, column=22, value="ID")  # Beneficiary Country Code
+            ws.cell(row=row_num, column=23, value=item.get("penerima_bank", ""))  # BenBankName
+            ws.cell(row=row_num, column=24, value=item.get("penerima_kota", "MAKASSAR"))  # BenBankAddress
+            ws.cell(row=row_num, column=25, value="ID")  # BenBankCountryCode
+        
+        # Add summary row
+        summary_row = len(items) + 3
+        ws.cell(row=summary_row, column=1, value="Total Records:")
+        ws.cell(row=summary_row, column=2, value=len(items))
+        ws.cell(row=summary_row + 1, column=1, value="Total Amount:")
+        ws.cell(row=summary_row + 1, column=2, value=sum(item.get("nominal_transaksi", 0) for item in items))
+        
+        # Save to bytes
+        output = io.BytesIO()
+        wb.save(output)
+        output.seek(0)
+        
+        filename = f"BRI_Payment_{now.strftime('%Y%m%d_%H%M%S')}.xlsx"
+        media_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        
+    else:  # BSI
+        # Create TXT file with pipe delimiter
+        lines = []
+        
+        # Header row
+        header = f"0|SUPPLIER|{now.strftime('%Y-%m-%d')}|{len(items)}|{now.strftime('%Y%m%d%H%M%S')}|"
+        lines.append(header)
+        
+        # Data rows
+        for idx, item in enumerate(items, 1):
+            company = companies_cache.get(item.get("company_id"), {})
+            
+            # Determine transfer type based on bank
+            transfer_type = "PB" if "BSI" in (item.get("penerima_bank", "") or "").upper() else "BI FAST"
+            
+            row = "|".join([
+                str(idx),  # Row number
+                company.get("nama_perusahaan", ""),  # SUPPLIER
+                transfer_type,  # TIPE TRANSFER
+                company.get("nomor_rekening", ""),  # DARI REK
+                "IDR",  # DARI REK CCY
+                "ID",  # BENEFICIARY COUNTRY
+                "Beneficiary Account",  # BENEFICIARY TYPE
+                item.get("penerima_rekening", ""),  # TUJUAN
+                item.get("penerima_nama", ""),  # BENEFICIARY ACCT NAME
+                item.get("penerima_email", ""),  # BENEFICIARY NOTIF EMAIL
+                "IDR",  # CREDIT AMOUNT CCY
+                str(int(item.get("nominal_transaksi", 0))),  # JUMLAH
+                "",  # TARIF KHUSUS
+                "",  # TREASURY NUMBER
+                "",  # TIPE TRANSAKSI
+                "",  # KODE TUJUAN TRANSAKSI
+                "",  # UNDERLYING DOC TYPE CODE
+                "",  # DOC UNDERLYING CODE
+                item.get("penerima_bank", ""),  # NAMA BANK
+                item.get("penerima_kode_bank", "451"),  # KODE BANK
+                "R",  # BENEFICIARY CITIZENSHIP
+                "W",  # BENEFICIARY NATIONALITY
+                "",  # BENEFICIARY CATEGORY
+                "",  # BENEFICIARY IDENTIFICATION TYPE
+                "",  # BENEFICIARY IDENTIFICATION NUMBER
+                item.get("penerima_kota", "MAKASSAR"),  # KOTA
+                "OUR",  # CHARGE TYPE
+                f"{item.get('tipe_request', '')} {item.get('request_number', '')}",  # PESAN
+                ""  # ADDITIONAL MESSAGE
+            ])
+            lines.append(row + "|")
+        
+        content = "\n".join(lines)
+        output = io.BytesIO(content.encode('utf-8'))
+        
+        filename = f"BSI_Payment_{now.strftime('%Y%m%d_%H%M%S')}.txt"
+        media_type = "text/plain"
+    
+    # Update status of exported items
+    item_ids = [item.get("id") for item in items]
+    await db.bank_process.update_many(
+        {"id": {"$in": item_ids}},
+        {"$set": {
+            "status": "exported",
+            "exported_at": now.isoformat(),
+            "exported_by": current_user.id,
+            "exported_by_name": current_user.name,
+            "updated_at": now.isoformat()
+        }}
+    )
+    
+    return StreamingResponse(
+        output,
+        media_type=media_type,
+        headers={"Content-Disposition": f"attachment; filename={filename}"}
+    )
+
+@api_router.get("/bank-process/summary/{bank_type}")
+async def get_bank_process_summary(bank_type: str, current_user: User = Depends(get_current_user)):
+    """Get summary of bank process items by bank type"""
+    if current_user.role not in ["admin", "approval"]:
+        raise HTTPException(status_code=403, detail="Only admin/approval users can access")
+    
+    if bank_type not in ["BSI", "BRI"]:
+        raise HTTPException(status_code=400, detail="Invalid bank type")
+    
+    items = await db.bank_process.find({"bank_type": bank_type}, {"_id": 0}).to_list(1000)
+    
+    selected = [i for i in items if i.get("status") == "selected"]
+    exported = [i for i in items if i.get("status") == "exported"]
+    uploaded = [i for i in items if i.get("status") == "uploaded"]
+    
+    return {
+        "bank_type": bank_type,
+        "selected": {
+            "count": len(selected),
+            "total_amount": sum(i.get("nominal_transaksi", 0) for i in selected),
+            "items": selected
+        },
+        "exported": {
+            "count": len(exported),
+            "total_amount": sum(i.get("nominal_transaksi", 0) for i in exported),
+            "items": exported
+        },
+        "uploaded": {
+            "count": len(uploaded),
+            "total_amount": sum(i.get("nominal_transaksi", 0) for i in uploaded),
+            "items": uploaded
+        }
+    }
+
+# =====================
+# UPLOAD BUKTI TRANSAKSI ENDPOINTS
+# =====================
+
+@api_router.post("/bank-process/{item_id}/upload-bukti")
+async def upload_bukti_transaksi(item_id: str, bukti_url: str, current_user: User = Depends(get_current_user)):
+    """Upload proof of transaction"""
+    if current_user.role not in ["admin", "approval"]:
+        raise HTTPException(status_code=403, detail="Only admin/approval users can upload")
+    
+    item = await db.bank_process.find_one({"id": item_id}, {"_id": 0})
+    if not item:
+        raise HTTPException(status_code=404, detail="Bank process item not found")
+    
+    if item.get("status") != "exported":
+        raise HTTPException(status_code=400, detail="Only exported items can have proof uploaded")
+    
+    now = datetime.now(timezone.utc)
+    await db.bank_process.update_one(
+        {"id": item_id},
+        {"$set": {
+            "bukti_transaksi_url": bukti_url,
+            "bukti_uploaded_at": now.isoformat(),
+            "bukti_uploaded_by": current_user.id,
+            "status": "uploaded",
+            "updated_at": now.isoformat()
+        }}
+    )
+    
+    updated = await db.bank_process.find_one({"id": item_id}, {"_id": 0})
+    return updated
+
+@api_router.get("/bank-process/upload-bukti")
+async def get_items_for_upload(current_user: User = Depends(get_current_user)):
+    """Get exported items that need proof upload"""
+    if current_user.role not in ["admin", "approval"]:
+        raise HTTPException(status_code=403, detail="Only admin/approval users can access")
+    
+    items = await db.bank_process.find({
+        "status": {"$in": ["exported", "uploaded"]}
+    }, {"_id": 0}).to_list(1000)
+    
+    return items
+
 app.include_router(api_router)
 
 app.add_middleware(
