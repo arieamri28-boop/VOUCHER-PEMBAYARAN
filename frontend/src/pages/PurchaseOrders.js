@@ -171,14 +171,18 @@ export default function PurchaseOrders() {
   // Open partial delivery dialog
   const openPartialDialog = (po) => {
     setSelectedPO(po);
-    // Initialize partial items with received status
+    // Initialize partial items with received status and original prices
     const items = (po.items || []).map((item, idx) => ({
       ...item,
       index: idx,
+      original_qty: item.quantity,
+      original_price: item.unit_price,
       received: po.received_items?.[idx]?.received || false,
-      received_qty: po.received_items?.[idx]?.received_qty || item.quantity
+      received_qty: po.received_items?.[idx]?.received_qty || item.quantity,
+      received_price: po.received_items?.[idx]?.received_price || item.unit_price
     }));
     setPartialItems(items);
+    setTanggalTerima(null);
     setShowPartial(true);
   };
 
@@ -189,6 +193,21 @@ export default function PurchaseOrders() {
     setPartialItems(newItems);
   };
 
+  // Check if all items are received (for auto-complete)
+  const allItemsReceived = () => {
+    return partialItems.length > 0 && partialItems.every(item => item.received);
+  };
+
+  // Check if any price or qty changed from original
+  const hasAdjustments = () => {
+    return partialItems.some(item => 
+      item.received && (
+        item.received_qty !== item.original_qty ||
+        item.received_price !== item.original_price
+      )
+    );
+  };
+
   // Confirm partial delivery
   const handleConfirmPartial = async () => {
     if (!tanggalTerima) {
@@ -196,19 +215,56 @@ export default function PurchaseOrders() {
       return;
     }
 
+    const receivedItems = partialItems.filter(item => item.received);
+    if (receivedItems.length === 0) {
+      toast.error('Pilih minimal satu item yang diterima');
+      return;
+    }
+
     try {
+      // Determine status: if all items received, mark as complete
+      let status = 'diterima_partial';
+      if (allItemsReceived()) {
+        status = hasAdjustments() ? 'diterima_adj' : 'diterima';
+      }
+
       const response = await axios.patch(`${API_URL}/purchase-orders/${selectedPO.id}/confirm`, {
-        status: 'diterima_partial',
+        status: status,
         tanggal_terima: format(tanggalTerima, 'yyyy-MM-dd'),
-        received_items: partialItems
+        received_items: partialItems.map(item => ({
+          ...item,
+          unit_price: item.received_price || item.unit_price
+        })),
+        // For diterima_adj, also send updated items
+        items: status === 'diterima_adj' ? receivedItems.map(item => ({
+          name: item.name,
+          satuan: item.satuan,
+          quantity: item.received_qty,
+          unit_price: item.received_price || item.unit_price,
+          delivery_date: item.delivery_date
+        })) : undefined,
+        alasan_tidak_sesuai: hasAdjustments() ? 'QTY/HARGA TIDAK SESUAI PO' : undefined
       });
       
-      toast.success('Partial delivery berhasil disimpan');
+      if (status === 'diterima') {
+        toast.success('Semua barang diterima sesuai PO');
+      } else if (status === 'diterima_adj') {
+        toast.success('Semua barang diterima dengan adjustment');
+      } else {
+        toast.success('Partial delivery berhasil disimpan');
+      }
       
       // Print TTB for received items only
-      const receivedItems = partialItems.filter(item => item.received);
       if (receivedItems.length > 0) {
-        printTandaTerimaPartial({ ...response.data, items: receivedItems });
+        const ttbData = { 
+          ...response.data, 
+          items: receivedItems.map(item => ({
+            ...item,
+            quantity: item.received_qty,
+            unit_price: item.received_price || item.unit_price
+          }))
+        };
+        printTandaTerimaPartial(ttbData);
       }
       
       setShowPartial(false);
