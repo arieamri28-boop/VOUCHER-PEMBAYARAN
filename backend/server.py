@@ -55,6 +55,10 @@ class User(BaseModel):
     name: str
     role: UserRole
     is_active: bool = True
+    # Additional fields for approval users (recipient data)
+    nomor_rekening: Optional[str] = None
+    nama_bank: Optional[str] = None
+    nomor_wa: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class UserCreate(BaseModel):
@@ -62,6 +66,10 @@ class UserCreate(BaseModel):
     password: str
     name: str
     role: UserRole
+    # Additional fields for approval users (recipient data)
+    nomor_rekening: Optional[str] = None
+    nama_bank: Optional[str] = None
+    nomor_wa: Optional[str] = None
 
 class UserLogin(BaseModel):
     email: EmailStr
