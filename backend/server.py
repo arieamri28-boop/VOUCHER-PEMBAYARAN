@@ -101,6 +101,7 @@ class PurchaseOrder(BaseModel):
     # Gudang confirmation fields
     tanggal_terima: Optional[str] = None
     alasan_tidak_sesuai: Optional[str] = None
+    alasan_reject: Optional[str] = None  # Reason for rejection
     confirmed_by: Optional[str] = None
     confirmed_by_name: Optional[str] = None
     confirmed_at: Optional[str] = None
