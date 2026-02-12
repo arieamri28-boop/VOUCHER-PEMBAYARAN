@@ -198,14 +198,27 @@ export default function UploadBukti() {
                           {item.exported_at && new Date(item.exported_at).toLocaleString('id-ID')}
                         </td>
                         <td className="px-4 py-2">
-                          <Button
-                            size="sm"
-                            className="bg-purple-600 hover:bg-purple-700"
-                            onClick={() => { setSelectedItem(item); setShowUpload(true); }}
-                            data-testid={`upload-btn-${item.id}`}
-                          >
-                            <Upload className="h-4 w-4 mr-1" /> Upload
-                          </Button>
+                          <div className="flex gap-2">
+                            <Button
+                              size="sm"
+                              className="bg-purple-600 hover:bg-purple-700"
+                              onClick={() => { setSelectedItem(item); setShowUpload(true); }}
+                              data-testid={`upload-btn-${item.id}`}
+                            >
+                              <Upload className="h-4 w-4 mr-1" /> Upload
+                            </Button>
+                            {user?.role === 'admin' && (
+                              <Button
+                                size="sm"
+                                variant="destructive"
+                                onClick={() => openDeleteDialog(item)}
+                                data-testid={`delete-exported-${item.id}`}
+                                title="Hapus"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))}
