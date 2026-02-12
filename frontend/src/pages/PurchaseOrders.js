@@ -1384,9 +1384,9 @@ export default function PurchaseOrders() {
                             <Button
                               size="sm"
                               variant="outline"
-                              onClick={() => handlePrint(po)}
+                              onClick={() => { setPrintPO(po); setShowPrintOptions(true); }}
                               data-testid={`print-po-${po.id}`}
-                              title="Print PDF"
+                              title="Print"
                             >
                               <Printer className="h-4 w-4" />
                             </Button>
@@ -1411,7 +1411,7 @@ export default function PurchaseOrders() {
                                 </Button>
                               </>
                             )}
-                            {/* Gudang Actions - For submitted and partial POs */}
+                            {/* Gudang Actions - For submitted and partial POs only (NOT for diterima/diterima_adj) */}
                             {(po.status === 'submitted' || po.status === 'diterima_partial') && ['gudang', 'admin'].includes(user?.role) && (
                               <div className="flex gap-1 flex-wrap">
                                 {/* Partial button - only for partial delivery type */}
