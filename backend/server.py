@@ -2564,6 +2564,121 @@ async def get_items_for_upload(current_user: User = Depends(get_current_user)):
     
     return items
 
+# =====================
+# ADMIN DELETE ENDPOINTS
+# =====================
+
+TRANSACTION_COLLECTIONS = {
+    "purchase_order": ("purchase_orders", "po_number"),
+    "invoice": ("invoices", "invoice_number"),
+    "invoice_full": ("invoices_full", "invoice_number"),
+    "payment_request": ("payment_requests", "request_number"),
+    "internal_payment_request": ("internal_payment_requests", "request_number"),
+    "bank_process": ("bank_process", "request_number"),
+    "supplier": ("suppliers", "nama_supplier"),
+    "company": ("companies", "nama_perusahaan"),
+    "recipient": ("recipients", "nama"),
+}
+
+@api_router.delete("/admin/transactions/{transaction_type}/{transaction_id}")
+async def admin_delete_transaction(
+    transaction_type: str,
+    transaction_id: str,
+    delete_request: AdminDeleteRequest = None,
+    current_user: User = Depends(get_current_user)
+):
+    """Admin-only endpoint to delete any transaction with logging"""
+    # Only admin can delete
+    if current_user.role != "admin":
+        raise HTTPException(status_code=403, detail="Hanya admin yang dapat menghapus transaksi")
+    
+    # Validate transaction type
+    if transaction_type not in TRANSACTION_COLLECTIONS:
+        raise HTTPException(
+            status_code=400, 
+            detail=f"Tipe transaksi tidak valid. Tipe yang diizinkan: {', '.join(TRANSACTION_COLLECTIONS.keys())}"
+        )
+    
+    collection_name, number_field = TRANSACTION_COLLECTIONS[transaction_type]
+    collection = db[collection_name]
+    
+    # Find the transaction
+    transaction = await collection.find_one({"id": transaction_id}, {"_id": 0})
+    if not transaction:
+        raise HTTPException(status_code=404, detail="Transaksi tidak ditemukan")
+    
+    # Get transaction number for logging
+    transaction_number = transaction.get(number_field, transaction_id)
+    
+    # Create deletion log
+    deletion_log = DeletionLog(
+        transaction_type=transaction_type,
+        transaction_id=transaction_id,
+        transaction_number=str(transaction_number),
+        transaction_data=transaction,
+        deleted_by=current_user.id,
+        deleted_by_name=current_user.name,
+        reason=delete_request.reason if delete_request else None
+    )
+    
+    log_doc = deletion_log.model_dump()
+    log_doc['deleted_at'] = log_doc['deleted_at'].isoformat()
+    await db.deletion_logs.insert_one(log_doc)
+    
+    # Delete the transaction
+    result = await collection.delete_one({"id": transaction_id})
+    
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=500, detail="Gagal menghapus transaksi")
+    
+    return {
+        "success": True,
+        "message": f"{transaction_type.replace('_', ' ').title()} berhasil dihapus",
+        "deleted_transaction": {
+            "type": transaction_type,
+            "id": transaction_id,
+            "number": transaction_number
+        },
+        "deletion_log_id": deletion_log.id
+    }
+
+@api_router.get("/admin/deletion-logs")
+async def get_deletion_logs(
+    current_user: User = Depends(get_current_user),
+    transaction_type: Optional[str] = None,
+    limit: int = 100
+):
+    """Get deletion logs (admin only)"""
+    if current_user.role != "admin":
+        raise HTTPException(status_code=403, detail="Hanya admin yang dapat melihat log penghapusan")
+    
+    query = {}
+    if transaction_type:
+        query["transaction_type"] = transaction_type
+    
+    logs = await db.deletion_logs.find(query, {"_id": 0}).sort("deleted_at", -1).to_list(limit)
+    
+    for log in logs:
+        if isinstance(log.get('deleted_at'), str):
+            log['deleted_at'] = datetime.fromisoformat(log['deleted_at'])
+    
+    return logs
+
+@api_router.get("/admin/deletion-logs/{log_id}")
+async def get_deletion_log_detail(log_id: str, current_user: User = Depends(get_current_user)):
+    """Get detailed deletion log including full transaction data (admin only)"""
+    if current_user.role != "admin":
+        raise HTTPException(status_code=403, detail="Hanya admin yang dapat melihat log penghapusan")
+    
+    log = await db.deletion_logs.find_one({"id": log_id}, {"_id": 0})
+    if not log:
+        raise HTTPException(status_code=404, detail="Log penghapusan tidak ditemukan")
+    
+    if isinstance(log.get('deleted_at'), str):
+        log['deleted_at'] = datetime.fromisoformat(log['deleted_at'])
+    
+    return log
+
 app.include_router(api_router)
 
 app.add_middleware(
