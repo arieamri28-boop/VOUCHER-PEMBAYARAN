@@ -1444,6 +1444,120 @@ async def get_users(current_user: User = Depends(get_current_user)):
             user['created_at'] = datetime.fromisoformat(user['created_at'])
     return users
 
+@api_router.get("/dashboard/ap")
+async def get_ap_dashboard(current_user: User = Depends(get_current_user)):
+    """Dashboard for Account Payable users with debt age monitoring"""
+    if current_user.role not in ["account_payable", "admin"]:
+        raise HTTPException(status_code=403, detail="Only AP/admin users can access this dashboard")
+    
+    # Get all invoices that are submitted (not draft, not moved to payment)
+    invoices = await db.invoices_full.find({
+        "status": {"$in": ["submitted"]},
+        "submitted_to_payment": {"$ne": True}
+    }, {"_id": 0}).to_list(1000)
+    
+    # Calculate debt age categories
+    now = datetime.now(timezone.utc)
+    dalam_batas = []  # 0-7 days
+    pemantauan = []   # 8-14 days
+    lewat_batas = []  # > 15 days
+    
+    for inv in invoices:
+        inv_date = inv.get('invoice_date')
+        if isinstance(inv_date, str):
+            inv_date = datetime.fromisoformat(inv_date.replace('Z', '+00:00') if 'Z' in inv_date else inv_date)
+        if inv_date:
+            if inv_date.tzinfo is None:
+                inv_date = inv_date.replace(tzinfo=timezone.utc)
+            age_days = (now - inv_date).days
+            
+            inv_data = {
+                "id": inv.get('id'),
+                "invoice_number": inv.get('invoice_number'),
+                "invoice_date": inv.get('invoice_date')[:10] if isinstance(inv.get('invoice_date'), str) else inv.get('invoice_date').strftime('%Y-%m-%d') if inv.get('invoice_date') else '',
+                "supplier_name": inv.get('supplier_name'),
+                "company_name": inv.get('company_name'),
+                "total_amount": inv.get('total_amount'),
+                "umur_hari": age_days
+            }
+            
+            if age_days <= 7:
+                dalam_batas.append(inv_data)
+            elif age_days <= 14:
+                pemantauan.append(inv_data)
+            else:
+                lewat_batas.append(inv_data)
+    
+    # Get invoices in payment process
+    proses_bayar = await db.invoices_full.find({
+        "status": "proses_bayar"
+    }, {"_id": 0}).to_list(1000)
+    
+    return {
+        "umur_hutang": {
+            "dalam_batas": {
+                "label": "DALAM BATAS (0-7 hari)",
+                "count": len(dalam_batas),
+                "total_amount": sum(i.get('total_amount', 0) for i in dalam_batas),
+                "data": dalam_batas
+            },
+            "pemantauan": {
+                "label": "PEMANTAUAN (8-14 hari)",
+                "count": len(pemantauan),
+                "total_amount": sum(i.get('total_amount', 0) for i in pemantauan),
+                "data": pemantauan
+            },
+            "lewat_batas": {
+                "label": "LEWAT BATAS (> 15 hari)",
+                "count": len(lewat_batas),
+                "total_amount": sum(i.get('total_amount', 0) for i in lewat_batas),
+                "data": lewat_batas
+            }
+        },
+        "summary": {
+            "total_invoices": len(dalam_batas) + len(pemantauan) + len(lewat_batas),
+            "total_amount": sum(i.get('total_amount', 0) for i in dalam_batas + pemantauan + lewat_batas),
+            "proses_bayar_count": len(proses_bayar),
+            "proses_bayar_amount": sum(i.get('total_amount', 0) for i in proses_bayar)
+        }
+    }
+
+@api_router.patch("/invoices-full/{invoice_id}/submit-to-payment")
+async def submit_invoice_to_payment(invoice_id: str, current_user: User = Depends(get_current_user)):
+    """Move invoice to payment request (Siap Proses -> Proses Bayar)"""
+    if current_user.role not in ["account_payable", "admin"]:
+        raise HTTPException(status_code=403, detail="Only AP/admin users can submit to payment")
+    
+    invoice = await db.invoices_full.find_one({"id": invoice_id}, {"_id": 0})
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    
+    if invoice.get('status') != 'submitted':
+        raise HTTPException(status_code=400, detail="Only submitted invoices can be moved to payment")
+    
+    if invoice.get('submitted_to_payment'):
+        raise HTTPException(status_code=400, detail="Invoice already submitted to payment")
+    
+    now = datetime.now(timezone.utc)
+    update_data = {
+        "status": "proses_bayar",
+        "submitted_to_payment": True,
+        "submitted_to_payment_at": now.isoformat(),
+        "submitted_to_payment_by": current_user.id,
+        "submitted_to_payment_by_name": current_user.name,
+        "updated_at": now.isoformat()
+    }
+    
+    await db.invoices_full.update_one({"id": invoice_id}, {"$set": update_data})
+    
+    return {
+        "message": "Invoice berhasil dipindahkan ke Payment Request",
+        "invoice_id": invoice_id,
+        "invoice_number": invoice.get('invoice_number'),
+        "status": "proses_bayar",
+        "submitted_at": now.isoformat()
+    }
+
 app.include_router(api_router)
 
 app.add_middleware(
