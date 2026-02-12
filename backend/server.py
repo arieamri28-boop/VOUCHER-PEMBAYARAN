@@ -2409,33 +2409,33 @@ async def export_bank_process(bank_type: str, current_user: User = Depends(get_c
             
             row = "|".join([
                 str(idx),  # Row number
-                company.get("nama_perusahaan", ""),  # SUPPLIER
+                company.get("nama_perusahaan", "") or "",  # SUPPLIER
                 transfer_type,  # TIPE TRANSFER
-                company.get("nomor_rekening", ""),  # DARI REK
+                company.get("nomor_rekening", "") or "",  # DARI REK
                 "IDR",  # DARI REK CCY
                 "ID",  # BENEFICIARY COUNTRY
                 "Beneficiary Account",  # BENEFICIARY TYPE
-                item.get("penerima_rekening", ""),  # TUJUAN
-                item.get("penerima_nama", ""),  # BENEFICIARY ACCT NAME
-                item.get("penerima_email", ""),  # BENEFICIARY NOTIF EMAIL
+                item.get("penerima_rekening", "") or "",  # TUJUAN
+                item.get("penerima_nama", "") or "",  # BENEFICIARY ACCT NAME
+                item.get("penerima_email", "") or "",  # BENEFICIARY NOTIF EMAIL
                 "IDR",  # CREDIT AMOUNT CCY
-                str(int(item.get("nominal_transaksi", 0))),  # JUMLAH
+                str(int(item.get("nominal_transaksi", 0) or 0)),  # JUMLAH
                 "",  # TARIF KHUSUS
                 "",  # TREASURY NUMBER
                 "",  # TIPE TRANSAKSI
                 "",  # KODE TUJUAN TRANSAKSI
                 "",  # UNDERLYING DOC TYPE CODE
                 "",  # DOC UNDERLYING CODE
-                item.get("penerima_bank", ""),  # NAMA BANK
-                item.get("penerima_kode_bank", "451"),  # KODE BANK
+                item.get("penerima_bank", "") or "",  # NAMA BANK
+                item.get("penerima_kode_bank") or "451",  # KODE BANK - default to 451 if None
                 "R",  # BENEFICIARY CITIZENSHIP
                 "W",  # BENEFICIARY NATIONALITY
                 "",  # BENEFICIARY CATEGORY
                 "",  # BENEFICIARY IDENTIFICATION TYPE
                 "",  # BENEFICIARY IDENTIFICATION NUMBER
-                item.get("penerima_kota", "MAKASSAR"),  # KOTA
+                item.get("penerima_kota") or "MAKASSAR",  # KOTA
                 "OUR",  # CHARGE TYPE
-                f"{item.get('tipe_request', '')} {item.get('request_number', '')}",  # PESAN
+                f"{item.get('tipe_request') or ''} {item.get('request_number') or ''}",  # PESAN
                 ""  # ADDITIONAL MESSAGE
             ])
             lines.append(row + "|")
