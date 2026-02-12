@@ -1375,8 +1375,10 @@ async def submit_invoice_full(invoice_id: str, current_user: User = Depends(get_
 
 @api_router.post("/payment-requests", response_model=PaymentRequest)
 async def create_payment_request(request_data: PaymentRequestCreate, current_user: User = Depends(get_current_user), background_tasks: BackgroundTasks = None):
-    if current_user.role not in ["account_payable", "internal"]:
-        raise HTTPException(status_code=403, detail="Unauthorized")
+    # Only internal users can create manual payment requests
+    # AP users must use the flow: Invoices > Siap Proses > Payment Request
+    if current_user.role != "internal":
+        raise HTTPException(status_code=403, detail="Only internal users can create manual payment requests. AP users must use the 'Siap Proses' flow from Invoices.")
     
     count = await db.payment_requests.count_documents({})
     invoice_number = None
