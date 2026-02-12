@@ -202,6 +202,19 @@ export default function BankProcess() {
                 <td className="px-3 py-2 text-right font-mono font-bold text-emerald-600">
                   Rp {formatCurrency(item.nominal_transaksi)}
                 </td>
+                {user?.role === 'admin' && (
+                  <td className="px-3 py-2">
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      onClick={() => openDeleteDialog(item)}
+                      data-testid={`delete-bank-item-${item.id}`}
+                      title="Hapus"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
