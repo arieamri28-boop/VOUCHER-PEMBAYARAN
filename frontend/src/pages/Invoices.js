@@ -862,12 +862,13 @@ export default function Invoices() {
                                 </Button>
                                 <Button
                                   size="sm"
-                                  className="bg-orange-600 hover:bg-orange-700"
+                                  className="bg-indigo-600 hover:bg-indigo-700"
                                   onClick={() => handleSubmit(invoice.id)}
                                   data-testid={`submit-invoice-${invoice.id}`}
-                                  title="Submit Invoice"
+                                  title="Submit ke AP"
                                 >
-                                  <Send className="h-4 w-4" />
+                                  <Send className="h-4 w-4 mr-1" />
+                                  <span className="text-xs">Submit AP</span>
                                 </Button>
                               </>
                             )}
