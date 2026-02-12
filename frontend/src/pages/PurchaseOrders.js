@@ -1502,10 +1502,10 @@ export default function PurchaseOrders() {
                                   setTanggalTerima(po.tanggal_terima ? new Date(po.tanggal_terima) : new Date());
                                   setShowSubmitToAP(true);
                                 }}
-                                data-testid={`submit-ap-${po.id}`}
-                                title="Submit ke AP"
+                                data-testid={`submit-invoice-${po.id}`}
+                                title="Submit Invoice"
                               >
-                                Submit AP
+                                Submit Invoice
                               </Button>
                             )}
                           </div>
