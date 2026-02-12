@@ -5,9 +5,8 @@ import Layout from '../components/Layout';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import axios from 'axios';
 import { 
-  FileText, Clock, CheckCircle, XCircle, TrendingUp, Package, Building2, Users, 
-  PackageCheck, PackageX, PackageMinus, Receipt, CreditCard, AlertTriangle,
-  ArrowUpRight, ArrowDownRight
+  FileText, Clock, CheckCircle, Package, Building2, 
+  PackageCheck, PackageX, PackageMinus, Receipt, CreditCard
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -50,76 +49,10 @@ const Bar = ({ label, value, maxValue, color, suffix = '' }) => {
   );
 };
 
-// Line chart component
-const LineChart = ({ data, height = 200 }) => {
-  if (!data || data.length === 0) return <p className="text-slate-500 text-center py-8">Belum ada data</p>;
-  
-  const maxValue = Math.max(...data.map(d => d.count), 1);
-  const minValue = 0;
-  
-  return (
-    <div className="relative" style={{ height }}>
-      {/* Grid lines */}
-      <div className="absolute inset-0 flex flex-col justify-between pointer-events-none">
-        {[0, 1, 2, 3, 4].map(i => (
-          <div key={i} className="border-b border-slate-100 w-full" />
-        ))}
-      </div>
-      
-      {/* Chart */}
-      <svg className="w-full h-full" viewBox={`0 0 ${data.length * 60} ${height}`} preserveAspectRatio="none">
-        {/* Line */}
-        <polyline
-          fill="none"
-          stroke="#3b82f6"
-          strokeWidth="2"
-          points={data.map((d, i) => {
-            const x = i * 60 + 30;
-            const y = height - 30 - ((d.count - minValue) / (maxValue - minValue || 1)) * (height - 60);
-            return `${x},${y}`;
-          }).join(' ')}
-        />
-        
-        {/* Area fill */}
-        <polygon
-          fill="url(#gradient)"
-          opacity="0.2"
-          points={`30,${height - 30} ${data.map((d, i) => {
-            const x = i * 60 + 30;
-            const y = height - 30 - ((d.count - minValue) / (maxValue - minValue || 1)) * (height - 60);
-            return `${x},${y}`;
-          }).join(' ')} ${(data.length - 1) * 60 + 30},${height - 30}`}
-        />
-        
-        {/* Gradient definition */}
-        <defs>
-          <linearGradient id="gradient" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#3b82f6" />
-            <stop offset="100%" stopColor="#3b82f6" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        
-        {/* Data points */}
-        {data.map((d, i) => {
-          const x = i * 60 + 30;
-          const y = height - 30 - ((d.count - minValue) / (maxValue - minValue || 1)) * (height - 60);
-          return (
-            <g key={i}>
-              <circle cx={x} cy={y} r="4" fill="#3b82f6" />
-              <text x={x} y={height - 10} textAnchor="middle" className="text-xs fill-slate-500">{d.month.slice(0, 3)}</text>
-            </g>
-          );
-        })}
-      </svg>
-    </div>
-  );
-};
-
 export default function Dashboard() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [enhancedStats, setEnhancedStats] = useState(null);
-  const [showSelisihDetail, setShowSelisihDetail] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -150,16 +83,11 @@ export default function Dashboard() {
 
   const stats = enhancedStats?.status_counts || {};
   const apStats = enhancedStats?.ap_stats || {};
-  const selisih = enhancedStats?.selisih || { total: 0, details: [] };
-  const monthlyData = enhancedStats?.monthly_data || [];
   const poBySupplier = enhancedStats?.po_by_supplier || [];
   const poByCompany = enhancedStats?.po_by_company || [];
 
   const maxSupplierCount = Math.max(...poBySupplier.map(s => s.count), 1);
   const maxCompanyAmount = Math.max(...poByCompany.map(c => c.amount), 1);
-
-  const isPurchasing = user?.role === 'purchasing';
-  const isGudang = user?.role === 'gudang';
 
   return (
     <Layout>
@@ -309,101 +237,6 @@ export default function Dashboard() {
           </Card>
         </div>
 
-        {/* Total Amount & Selisih Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Card className="bg-gradient-to-br from-slate-50 to-blue-50 border-0 shadow-md">
-            <CardHeader className="pb-2">
-              <CardTitle className="flex items-center gap-2 text-lg">
-                <TrendingUp className="h-5 w-5 text-blue-600" />
-                Total Nilai PO
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold text-blue-600" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
-                Rp {(enhancedStats?.total_amount || 0).toLocaleString('id-ID')}
-              </div>
-            </CardContent>
-          </Card>
-
-          {isPurchasing && (
-            <Card 
-              className={`border-0 shadow-md cursor-pointer transition-all ${selisih.total > 0 ? 'bg-gradient-to-br from-red-50 to-orange-50' : 'bg-gradient-to-br from-green-50 to-emerald-50'}`}
-              onClick={() => setShowSelisihDetail(!showSelisihDetail)}
-            >
-              <CardHeader className="pb-2">
-                <CardTitle className="flex items-center gap-2 text-lg">
-                  <AlertTriangle className={`h-5 w-5 ${selisih.total > 0 ? 'text-red-600' : 'text-green-600'}`} />
-                  Selisih PO (Adj & Reject)
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className={`text-3xl font-bold ${selisih.total > 0 ? 'text-red-600' : 'text-green-600'}`} style={{ fontFamily: 'JetBrains Mono, monospace' }}>
-                  {selisih.total > 0 ? '-' : ''}Rp {Math.abs(selisih.total).toLocaleString('id-ID')}
-                </div>
-                <p className="text-xs text-slate-500 mt-1">Klik untuk lihat detail per PO</p>
-              </CardContent>
-            </Card>
-          )}
-        </div>
-
-        {/* Selisih Detail Modal/Dropdown */}
-        {showSelisihDetail && selisih.details && selisih.details.length > 0 && (
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-lg">Detail Selisih PO</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="bg-slate-50">
-                      <th className="text-left p-2">No. PO</th>
-                      <th className="text-left p-2">Status</th>
-                      <th className="text-right p-2">Nilai Awal</th>
-                      <th className="text-right p-2">Nilai Diterima</th>
-                      <th className="text-right p-2">Selisih</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {selisih.details.map((item, idx) => (
-                      <tr key={idx} className="border-b">
-                        <td className="p-2 font-mono">{item.po_number}</td>
-                        <td className="p-2">
-                          <span className={`px-2 py-0.5 rounded text-xs ${
-                            item.status === 'reject' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'
-                          }`}>
-                            {item.status === 'reject' ? 'Reject' : 'Adj'}
-                          </span>
-                        </td>
-                        <td className="p-2 text-right font-mono">Rp {item.original_total.toLocaleString('id-ID')}</td>
-                        <td className="p-2 text-right font-mono">Rp {item.received_total.toLocaleString('id-ID')}</td>
-                        <td className="p-2 text-right font-mono text-red-600">
-                          -Rp {item.selisih.toLocaleString('id-ID')}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Line Chart - Only for Purchasing */}
-        {isPurchasing && (
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="flex items-center gap-2 text-lg">
-                <TrendingUp className="h-5 w-5 text-blue-600" />
-                Trend PO per Bulan (12 Bulan Terakhir)
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <LineChart data={monthlyData} height={200} />
-            </CardContent>
-          </Card>
-        )}
-
         {/* Charts Section - Top 10 */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* PO by Supplier Chart (Top 10) */}
@@ -464,31 +297,6 @@ export default function Dashboard() {
               )}
             </CardContent>
           </Card>
-        </div>
-
-        {/* Quick Links */}
-        <div className="flex flex-wrap gap-3">
-          <button 
-            onClick={() => navigate('/purchase-orders')}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2"
-          >
-            <FileText className="h-4 w-4" />
-            Lihat Semua PO
-          </button>
-          <button 
-            onClick={() => navigate('/invoices')}
-            className="px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors flex items-center gap-2"
-          >
-            <Receipt className="h-4 w-4" />
-            Lihat Invoice
-          </button>
-          <button 
-            onClick={() => navigate('/suppliers')}
-            className="px-4 py-2 bg-slate-600 text-white rounded-lg hover:bg-slate-700 transition-colors flex items-center gap-2"
-          >
-            <Users className="h-4 w-4" />
-            Kelola Supplier
-          </button>
         </div>
       </div>
     </Layout>
