@@ -971,11 +971,14 @@ async def submit_po_to_ap(po_id: str, submit_data: POPartialSubmit, current_user
     ppn_amount = subtotal * (ppn_pct / 100) if has_ppn else 0
     total_amount = subtotal + ppn_amount
     
+    # Use manual invoice date from user input
+    invoice_date = submit_data.tanggal_invoice
+    
     # Create invoice (InvoiceFull model is already defined in this file)
     invoice = {
         "id": str(uuid.uuid4()),
         "invoice_number": invoice_number,
-        "invoice_date": datetime.now(timezone.utc).isoformat(),
+        "invoice_date": invoice_date,
         "po_id": po_id,
         "po_number": po.get('po_number'),
         "supplier_id": po.get('supplier_id'),
