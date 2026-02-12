@@ -5,14 +5,36 @@ Aplikasi multi-user billing dan payment dengan fitur Purchase Order (PO) creatio
 
 ## What's Been Implemented
 
-### Completed - December 2025
+### Completed - February 12, 2026
+
+#### Phase 6 - Update User AP & Gudang ✅
+**User AP (Account Payable):**
+- [x] **Dashboard:** Monitoring Umur Hutang dengan 3 kategori warna:
+  - 🟢 DALAM BATAS (0-7 hari)
+  - 🟡 PEMANTAUAN (8-14 hari)  
+  - 🔴 LEWAT BATAS (> 15 hari)
+- [x] **Dashboard:** Hapus chart "Top 10 Supplier" dan "Top 10 Company"
+- [x] **Menu Purchase Orders:** Read-only (hanya lihat dan print)
+- [x] **Menu Invoices:** Tidak tampilkan invoice status Draft
+- [x] **Menu Invoices:** Tombol "Siap Proses" untuk pindah ke Payment Request
+- [x] **Menu Invoices:** Status berubah ke "Proses Bayar" setelah klik Siap Proses
+- [x] **Menu Invoices:** Kolom "Umur Hutang" dengan badge warna
+
+**User Gudang:**
+- [x] **Menu PO:** Ganti "Submit AP" → "Submit Invoice"
+- [x] **Menu PO:** PO yang sudah di-submit tidak muncul lagi
+- [x] **Menu Invoices:** Read-only (bisa lihat tapi tidak ada tombol action)
+
+**Tracking:**
+- [x] Semua pemindahan data (PO→Invoice, Invoice→Payment Request) dicatat tanggal & jam
+- [x] Kolom "Submit dari PO" menampilkan tanggal, jam, dan nama user
 
 #### Phase 5 - Tanggal Invoice Manual & Sorting Invoices ✅
 - [x] **Menu Invoices:** Sorting arrows pada kolom Tanggal, Supplier, Perusahaan, Status
 - [x] **Menu Invoices:** Tanggal Invoice manual input (date picker), bukan auto-fill
 - [x] **Validasi:** Tanggal invoice wajib dipilih sebelum submit
 
-#### Previous Updates (February 2026)
+#### Previous Updates
 - [x] **Submit AP dari PO:** Nomor invoice diinput manual (bukan auto-generate)
 - [x] **Menu Invoices:** Nomor invoice diinput manual saat create
 - [x] **Tombol Submit Invoice:** Sama dengan fungsi Submit AP (kirim ke user AP)
@@ -21,16 +43,8 @@ Aplikasi multi-user billing dan payment dengan fitur Purchase Order (PO) creatio
 - [x] **PO Status:** Semua item dicentang → status "Diterima" / "Diterima (Adj)"
 - [x] **Tombol Gudang:** Hilang setelah PO complete
 - [x] **Print Options:** Pilihan cetak PO atau TTB
-- [x] **Dashboard:** Simplified - hapus chart line, tampilkan Stats, AP Stats, Top 10
 - [x] **Dashboard Warnings:** PO Draft/Submitted > 2 minggu
 - [x] **PO Rejection:** Alasan reject mandatory
-- [x] **Submit AP:** Tanggal Invoice terpisah dari Tanggal Terima Barang
-
-### Core Features
-- Fitur Penerimaan Barang Gudang (Sesuai, Tidak Sesuai, Reject)
-- Partial Delivery dengan checkbox per item
-- Sorting di PO List dan Invoices List
-- Print PDF untuk PO dan TTB
 
 ## Architecture
 
@@ -41,10 +55,11 @@ Aplikasi multi-user billing dan payment dengan fitur Purchase Order (PO) creatio
 ├── frontend/
 │   ├── src/
 │   │   ├── pages/
-│   │   │   ├── Dashboard.js      # With PO warnings
-│   │   │   ├── PurchaseOrders.js # With sorting, partial, print options
-│   │   │   └── Invoices.js       # With sorting, manual date picker
+│   │   │   ├── Dashboard.js      # AP Dashboard with Umur Hutang, Gudang Dashboard with stats
+│   │   │   ├── PurchaseOrders.js # Submit Invoice button, read-only for AP
+│   │   │   └── Invoices.js       # Siap Proses button, Umur Hutang column
 │   │   └── components/
+│   │       └── StatusBadge.js    # Updated with proses_bayar status
 └── memory/
 ```
 
@@ -52,21 +67,31 @@ Aplikasi multi-user billing dan payment dengan fitur Purchase Order (PO) creatio
 
 | Endpoint | Feature |
 |----------|--------|
-| /api/purchase-orders/{id}/submit-to-ap | `invoice_number`, `tanggal_invoice` (manual) |
+| /api/dashboard/ap | AP Dashboard with Umur Hutang monitoring |
+| /api/dashboard/enhanced | Purchasing/Gudang Dashboard with stats |
+| /api/purchase-orders/{id}/submit-to-ap | Submit PO to Invoice with tracking |
+| /api/invoices-full/{id}/submit-to-payment | Move Invoice to Payment Request (Siap Proses) |
 | /api/invoices-full | `invoice_number`, `invoice_date` (manual) |
-| /api/dashboard/enhanced | PO warnings for Draft/Submitted > 2 weeks |
+
+## Data Flow
+
+```
+PO (Gudang) → Submit Invoice → Invoice (AP) → Siap Proses → Payment Request
+```
 
 ## Test Credentials
 - purchasing@test.com / password123
 - gudang@test.com / password123
+- ap@test.com / password123
 
 ## Prioritized Backlog
 
 ### P0 - Completed ✅
-- [x] Manual invoice number & date
-- [x] Sorting on Invoices page
-- [x] PO warnings on Dashboard
-- [x] Rejection reason mandatory
+- [x] AP Dashboard Umur Hutang
+- [x] AP PO read-only
+- [x] Siap Proses button
+- [x] Submit Invoice (not Submit AP)
+- [x] Tracking tanggal & jam submit
 
 ### P1 - Next
 - [ ] Auto-refresh setiap 5 jam untuk notifikasi PO dikonfirmasi gudang
