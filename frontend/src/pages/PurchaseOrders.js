@@ -2008,17 +2008,37 @@ export default function PurchaseOrders() {
                   <p className="text-sm"><strong>Status PO:</strong> <StatusBadge status={selectedPO.status} /></p>
                 </div>
 
-                {/* Manual Invoice Number Input */}
-                <div className="space-y-2">
-                  <Label>Nomor Invoice *</Label>
-                  <Input
-                    value={invoiceNumber}
-                    onChange={(e) => setInvoiceNumber(e.target.value.toUpperCase())}
-                    placeholder="MASUKKAN NOMOR INVOICE"
-                    style={{ textTransform: 'uppercase' }}
-                    className="font-mono"
-                  />
-                  <p className="text-xs text-slate-500">Masukkan nomor invoice secara manual</p>
+                {/* Manual Invoice Number & Date */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>Nomor Invoice *</Label>
+                    <Input
+                      value={invoiceNumber}
+                      onChange={(e) => setInvoiceNumber(e.target.value.toUpperCase())}
+                      placeholder="MASUKKAN NOMOR INVOICE"
+                      style={{ textTransform: 'uppercase' }}
+                      className="font-mono"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Tanggal Invoice *</Label>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button variant="outline" className="w-full justify-start text-left font-normal">
+                          <CalendarIcon className="mr-2 h-4 w-4" />
+                          {tanggalInvoice ? format(tanggalInvoice, 'dd MMMM yyyy', { locale: id }) : 'Pilih tanggal invoice'}
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar
+                          mode="single"
+                          selected={tanggalInvoice}
+                          onSelect={setTanggalInvoice}
+                          initialFocus
+                        />
+                      </PopoverContent>
+                    </Popover>
+                  </div>
                 </div>
 
                 <div className="space-y-2">
@@ -2027,7 +2047,7 @@ export default function PurchaseOrders() {
                     <PopoverTrigger asChild>
                       <Button variant="outline" className="w-full justify-start text-left font-normal">
                         <CalendarIcon className="mr-2 h-4 w-4" />
-                        {tanggalTerima ? format(tanggalTerima, 'dd MMMM yyyy', { locale: id }) : 'Pilih tanggal'}
+                        {tanggalTerima ? format(tanggalTerima, 'dd MMMM yyyy', { locale: id }) : 'Pilih tanggal terima'}
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent className="w-auto p-0" align="start">
