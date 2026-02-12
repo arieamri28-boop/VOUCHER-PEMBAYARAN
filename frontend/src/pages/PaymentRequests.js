@@ -125,6 +125,21 @@ export default function PaymentRequests() {
     }
   };
 
+  const handleInternalApproval = async (requestId) => {
+    try {
+      await axios.patch(`${API_URL}/internal/payment-requests/${requestId}/approve`, {
+        action: approvalAction,
+        rejection_reason: approvalAction === 'reject' ? rejectionReason : null
+      });
+      toast.success(`Payment request ${approvalAction === 'approve' ? 'disetujui' : 'ditolak'}!`);
+      setShowInternalApproval(false);
+      setRejectionReason('');
+      fetchData();
+    } catch (error) {
+      toast.error('Gagal memproses approval');
+    }
+  };
+
   // Calculate invoice age (umur hutang) in days
   const getUmurHutang = (invoiceDate) => {
     if (!invoiceDate) return 0;
