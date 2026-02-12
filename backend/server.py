@@ -110,6 +110,11 @@ class PurchaseOrder(BaseModel):
     linked_invoices: Optional[List[str]] = None  # List of invoice IDs created from this PO
     original_total: Optional[float] = None  # Original total before any adjustment
     received_total: Optional[float] = None  # Total value of received items
+    # Tracking submission to invoice
+    submitted_to_invoice: bool = False
+    submitted_to_invoice_at: Optional[str] = None
+    submitted_to_invoice_by: Optional[str] = None
+    submitted_to_invoice_by_name: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
