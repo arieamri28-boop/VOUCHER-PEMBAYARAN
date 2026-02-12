@@ -143,6 +143,7 @@ export default function BankProcess() {
               <th className="px-3 py-2 font-semibold">PPh (%)</th>
               <th className="px-3 py-2 font-semibold text-right">PPh Amount</th>
               <th className="px-3 py-2 font-semibold text-right">Nominal Transaksi</th>
+              {user?.role === 'admin' && <th className="px-3 py-2 font-semibold">Aksi</th>}
             </tr>
           </thead>
           <tbody>
