@@ -62,6 +62,8 @@ export default function PurchaseOrders() {
   const [partialItems, setPartialItems] = useState([]); // For partial delivery checkbox
   const [showPartial, setShowPartial] = useState(false); // Partial delivery dialog
   const [showSubmitToAP, setShowSubmitToAP] = useState(false); // Submit to AP dialog
+  const [showPrintOptions, setShowPrintOptions] = useState(false); // Print options dialog
+  const [printPO, setPrintPO] = useState(null); // PO to print
   const [sortField, setSortField] = useState('po_date'); // Default sort by date
   const [sortDirection, setSortDirection] = useState('desc'); // desc = newest first
   const printRef = useRef(null);
