@@ -8,8 +8,9 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
+import { Checkbox } from '../components/ui/checkbox';
 import axios from 'axios';
-import { Plus, Eye, CheckCircle, XCircle, RefreshCw, CreditCard, FileText } from 'lucide-react';
+import { Plus, Eye, CheckCircle, XCircle, RefreshCw, CreditCard, FileText, Building2, Send } from 'lucide-react';
 import { toast } from 'sonner';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL + '/api';
@@ -32,6 +33,9 @@ export default function PaymentRequests() {
   const [showInternalApproval, setShowInternalApproval] = useState(false);
   const [approvalAction, setApprovalAction] = useState('approve');
   const [rejectionReason, setRejectionReason] = useState('');
+  // Bank selection state
+  const [bankSelections, setBankSelections] = useState({}); // { requestId: 'BSI' | 'BRI' }
+  const [processingBank, setProcessingBank] = useState(false);
   const [formData, setFormData] = useState({
     request_type: 'invoice',
     invoice_id: '',
