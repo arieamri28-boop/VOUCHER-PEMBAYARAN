@@ -606,7 +606,8 @@ export default function PaymentRequests() {
                             </div>
                           </td>
                         </tr>
-                      ))}
+                      );
+                      })}
                     </tbody>
                   </table>
                 </div>
