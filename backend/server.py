@@ -262,6 +262,7 @@ class InvoiceFull(BaseModel):
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class InvoiceFullCreate(BaseModel):
+    invoice_number: str  # Manual invoice number input
     supplier_id: str
     company_id: str
     email_supplier: Optional[str] = None
