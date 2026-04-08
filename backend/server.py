@@ -897,6 +897,74 @@ async def get_enhanced_dashboard(current_user: User = Depends(get_current_user))
         }
     }
 
+@api_router.get("/dashboard/payment-status")
+async def get_payment_status_dashboard(current_user: User = Depends(get_current_user)):
+    """Dashboard for payment processing status - shows bank process and upload bukti status"""
+    
+    # Get invoice statistics
+    invoices_submitted = await db.invoices_full.count_documents({"status": "submitted"})
+    invoices_proses_bayar = await db.invoices_full.count_documents({"status": "proses_bayar"})
+    
+    # Get bank process statistics
+    bank_selected = await db.bank_process.count_documents({"status": "selected"})
+    bank_exported = await db.bank_process.count_documents({"status": "exported"})
+    bank_uploaded = await db.bank_process.count_documents({"status": "uploaded"})
+    
+    # Get amounts
+    selected_items = await db.bank_process.find({"status": "selected"}, {"_id": 0, "nominal_transaksi": 1}).to_list(1000)
+    exported_items = await db.bank_process.find({"status": "exported"}, {"_id": 0, "nominal_transaksi": 1}).to_list(1000)
+    uploaded_items = await db.bank_process.find({"status": "uploaded"}, {"_id": 0, "nominal_transaksi": 1}).to_list(1000)
+    
+    selected_amount = sum(i.get('nominal_transaksi', 0) for i in selected_items)
+    exported_amount = sum(i.get('nominal_transaksi', 0) for i in exported_items)
+    uploaded_amount = sum(i.get('nominal_transaksi', 0) for i in uploaded_items)
+    
+    # Get internal payment requests
+    internal_pending = await db.internal_payment_requests.count_documents({"status": "submitted"})
+    internal_approved = await db.internal_payment_requests.count_documents({"status": "approved"})
+    internal_rejected = await db.internal_payment_requests.count_documents({"status": "rejected"})
+    
+    # Get by bank type
+    bsi_selected = await db.bank_process.count_documents({"status": "selected", "bank_type": "BSI"})
+    bsi_exported = await db.bank_process.count_documents({"status": "exported", "bank_type": "BSI"})
+    bsi_uploaded = await db.bank_process.count_documents({"status": "uploaded", "bank_type": "BSI"})
+    
+    bri_selected = await db.bank_process.count_documents({"status": "selected", "bank_type": "BRI"})
+    bri_exported = await db.bank_process.count_documents({"status": "exported", "bank_type": "BRI"})
+    bri_uploaded = await db.bank_process.count_documents({"status": "uploaded", "bank_type": "BRI"})
+    
+    return {
+        "invoice_status": {
+            "submitted": invoices_submitted,
+            "proses_bayar": invoices_proses_bayar
+        },
+        "bank_process": {
+            "siap_proses": bank_selected,
+            "diproses_bank": bank_exported,
+            "dibayarkan": bank_uploaded,
+            "siap_proses_amount": selected_amount,
+            "diproses_bank_amount": exported_amount,
+            "dibayarkan_amount": uploaded_amount
+        },
+        "by_bank": {
+            "BSI": {
+                "siap_proses": bsi_selected,
+                "diproses_bank": bsi_exported,
+                "dibayarkan": bsi_uploaded
+            },
+            "BRI": {
+                "siap_proses": bri_selected,
+                "diproses_bank": bri_exported,
+                "dibayarkan": bri_uploaded
+            }
+        },
+        "internal_requests": {
+            "pending": internal_pending,
+            "approved": internal_approved,
+            "rejected": internal_rejected
+        }
+    }
+
 @api_router.post("/purchase-orders", response_model=PurchaseOrder)
 async def create_purchase_order(po_data: POCreate, current_user: User = Depends(get_current_user)):
     if current_user.role not in ["purchasing", "admin"]:
@@ -959,8 +1027,14 @@ async def get_purchase_orders(current_user: User = Depends(get_current_user)):
     if current_user.role == "purchasing":
         query = {"created_by": current_user.id}
     elif current_user.role == "gudang":
-        # Gudang: show all except those already submitted to invoice
-        query = {"submitted_to_invoice": {"$ne": True}}
+        # Gudang: show all except those already fully submitted to invoice
+        # For partial POs: keep showing until all items are invoiced
+        query = {
+            "$or": [
+                {"submitted_to_invoice": {"$ne": True}},
+                {"status": "diterima_partial", "submitted_to_invoice": {"$ne": True}}
+            ]
+        }
     elif current_user.role == "account_payable":
         # AP: show all POs (read-only)
         query = {}
@@ -1223,20 +1297,44 @@ async def submit_po_to_ap(po_id: str, submit_data: POPartialSubmit, current_user
     
     await db.invoices_full.insert_one(invoice)
     
-    # Update PO with linked invoice and mark as submitted to invoice
+    # Update PO with linked invoice
+    # For partial PO: Check if all items have been submitted
     linked_invoices = po.get('linked_invoices', []) or []
     linked_invoices.append(invoice['id'])
-    await db.purchase_orders.update_one(
-        {"id": po_id}, 
-        {"$set": {
-            "linked_invoices": linked_invoices,
-            "submitted_to_invoice": True,
-            "submitted_to_invoice_at": now.isoformat(),
-            "submitted_to_invoice_by": current_user.id,
-            "submitted_to_invoice_by_name": current_user.name,
-            "updated_at": now.isoformat()
-        }}
-    )
+    
+    # Calculate total quantity already invoiced (from all linked invoices)
+    total_invoiced_qty = {}
+    if linked_invoices:
+        linked_invoice_docs = await db.invoices_full.find({"id": {"$in": linked_invoices}}, {"_id": 0, "items": 1}).to_list(100)
+        for inv_doc in linked_invoice_docs:
+            for item in inv_doc.get('items', []):
+                item_name = item.get('name', '')
+                total_invoiced_qty[item_name] = total_invoiced_qty.get(item_name, 0) + item.get('quantity', 0)
+    
+    # Check if all PO items have been fully invoiced
+    po_items = po.get('items', [])
+    all_items_invoiced = True
+    for po_item in po_items:
+        po_item_name = po_item.get('name', '')
+        po_item_qty = po_item.get('quantity', 0)
+        invoiced_qty = total_invoiced_qty.get(po_item_name, 0)
+        if invoiced_qty < po_item_qty:
+            all_items_invoiced = False
+            break
+    
+    update_data = {
+        "linked_invoices": linked_invoices,
+        "updated_at": now.isoformat()
+    }
+    
+    # Only mark as fully submitted if all items have been invoiced
+    if all_items_invoiced or po['status'] in ['diterima', 'diterima_adj']:
+        update_data["submitted_to_invoice"] = True
+        update_data["submitted_to_invoice_at"] = now.isoformat()
+        update_data["submitted_to_invoice_by"] = current_user.id
+        update_data["submitted_to_invoice_by_name"] = current_user.name
+    
+    await db.purchase_orders.update_one({"id": po_id}, {"$set": update_data})
     
     # Remove _id before returning
     invoice.pop('_id', None)
@@ -1751,6 +1849,86 @@ async def submit_invoice_to_payment(invoice_id: str, current_user: User = Depend
         "submitted_at": now.isoformat()
     }
 
+class TukarFakturRequest(BaseModel):
+    tanggal_tukar: str  # Date of exchange
+    catatan: Optional[str] = None
+
+@api_router.patch("/invoices-full/{invoice_id}/tukar-faktur")
+async def tukar_faktur(invoice_id: str, data: TukarFakturRequest, current_user: User = Depends(get_current_user)):
+    """Tukar Faktur - Exchange invoice and auto-submit to payment request"""
+    if current_user.role not in ["account_payable", "admin"]:
+        raise HTTPException(status_code=403, detail="Only AP/admin users can exchange invoices")
+    
+    invoice = await db.invoices_full.find_one({"id": invoice_id}, {"_id": 0})
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    
+    if invoice.get('status') != 'submitted':
+        raise HTTPException(status_code=400, detail="Only submitted invoices can be exchanged")
+    
+    if invoice.get('tukar_faktur'):
+        raise HTTPException(status_code=400, detail="Invoice already exchanged")
+    
+    now = datetime.now(timezone.utc)
+    
+    # Generate bukti tukar faktur number
+    count = await db.invoices_full.count_documents({"tukar_faktur": True})
+    bukti_tukar_number = f"BTF-{now.strftime('%Y%m')}-{str(count + 1).zfill(4)}"
+    
+    update_data = {
+        "tukar_faktur": True,
+        "tukar_faktur_at": data.tanggal_tukar,
+        "tukar_faktur_by": current_user.id,
+        "tukar_faktur_by_name": current_user.name,
+        "tukar_faktur_catatan": data.catatan,
+        "bukti_tukar_number": bukti_tukar_number,
+        # Also submit to payment
+        "status": "proses_bayar",
+        "submitted_to_payment": True,
+        "submitted_to_payment_at": now.isoformat(),
+        "submitted_to_payment_by": current_user.id,
+        "submitted_to_payment_by_name": current_user.name,
+        "updated_at": now.isoformat()
+    }
+    
+    await db.invoices_full.update_one({"id": invoice_id}, {"$set": update_data})
+    
+    return {
+        "message": "Tukar Faktur berhasil, invoice dipindahkan ke Payment Request",
+        "invoice_id": invoice_id,
+        "invoice_number": invoice.get('invoice_number'),
+        "bukti_tukar_number": bukti_tukar_number,
+        "tanggal_tukar": data.tanggal_tukar,
+        "status": "proses_bayar",
+        "submitted_at": now.isoformat()
+    }
+
+@api_router.get("/invoices-full/{invoice_id}/bukti-tukar")
+async def get_bukti_tukar(invoice_id: str, current_user: User = Depends(get_current_user)):
+    """Get bukti tanda terima tukar faktur data for printing"""
+    invoice = await db.invoices_full.find_one({"id": invoice_id}, {"_id": 0})
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    
+    if not invoice.get('tukar_faktur'):
+        raise HTTPException(status_code=400, detail="Invoice has not been exchanged")
+    
+    return {
+        "bukti_tukar_number": invoice.get('bukti_tukar_number'),
+        "invoice_number": invoice.get('invoice_number'),
+        "invoice_date": invoice.get('invoice_date'),
+        "tanggal_tukar": invoice.get('tukar_faktur_at'),
+        "supplier_name": invoice.get('supplier_name'),
+        "supplier_data": invoice.get('supplier_data'),
+        "company_name": invoice.get('company_name'),
+        "company_data": invoice.get('company_data'),
+        "total_amount": invoice.get('total_amount'),
+        "items": invoice.get('items'),
+        "catatan": invoice.get('tukar_faktur_catatan'),
+        "processed_by": invoice.get('tukar_faktur_by_name'),
+        "po_number": invoice.get('po_number')
+    }
+
 # =====================
 # INTERNAL USER ENDPOINTS
 # =====================
@@ -2037,14 +2215,14 @@ async def create_recipient(recipient_data: RecipientCreate, current_user: User =
     now = datetime.now(timezone.utc)
     recipient = {
         "id": str(uuid.uuid4()),
-        "nama": recipient_data.nama,
-        "nomor_rekening": recipient_data.nomor_rekening,
-        "nama_bank": recipient_data.nama_bank,
-        "kode_bank": recipient_data.kode_bank,
+        "nama": recipient_data.nama.upper() if recipient_data.nama else "",
+        "nomor_rekening": recipient_data.nomor_rekening.upper() if recipient_data.nomor_rekening else "",
+        "nama_bank": recipient_data.nama_bank.upper() if recipient_data.nama_bank else "",
+        "kode_bank": recipient_data.kode_bank.upper() if recipient_data.kode_bank else "",
         "nomor_wa": recipient_data.nomor_wa,
-        "email": recipient_data.email,
-        "alamat": recipient_data.alamat,
-        "kota": recipient_data.kota,
+        "email": recipient_data.email.lower() if recipient_data.email else "",  # Email lowercase
+        "alamat": recipient_data.alamat.upper() if recipient_data.alamat else "",
+        "kota": recipient_data.kota.upper() if recipient_data.kota else "",
         "is_active": True,
         "created_by": current_user.id,
         "created_by_name": current_user.name,
@@ -2086,7 +2264,18 @@ async def update_recipient(recipient_id: str, recipient_data: RecipientUpdate, c
     if not recipient:
         raise HTTPException(status_code=404, detail="Recipient not found")
     
-    update_data = {k: v for k, v in recipient_data.model_dump().items() if v is not None}
+    update_data = {}
+    for k, v in recipient_data.model_dump().items():
+        if v is not None:
+            # Uppercase all fields except email (lowercase) and nomor_wa (unchanged)
+            if k == 'email':
+                update_data[k] = v.lower()
+            elif k == 'nomor_wa':
+                update_data[k] = v
+            elif isinstance(v, str):
+                update_data[k] = v.upper()
+            else:
+                update_data[k] = v
     update_data["updated_at"] = datetime.now(timezone.utc).isoformat()
     
     await db.recipients.update_one({"id": recipient_id}, {"$set": update_data})

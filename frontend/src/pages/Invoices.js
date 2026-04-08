@@ -14,7 +14,7 @@ import { Checkbox } from '../components/ui/checkbox';
 import { Calendar } from '../components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';
 import axios from 'axios';
-import { Plus, Eye, Send, Trash2, Calendar as CalendarIcon, RefreshCw, Pencil, Printer, ArrowUpDown, ArrowUp, ArrowDown, CheckCircle } from 'lucide-react';
+import { Plus, Eye, Send, Trash2, Calendar as CalendarIcon, RefreshCw, Pencil, Printer, ArrowUpDown, ArrowUp, ArrowDown, CheckCircle, FileText } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { id } from 'date-fns/locale';
@@ -51,6 +51,15 @@ export default function Invoices() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [itemToDelete, setItemToDelete] = useState(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
+  // Tukar Faktur state
+  const [showTukarFaktur, setShowTukarFaktur] = useState(false);
+  const [tukarFakturInvoice, setTukarFakturInvoice] = useState(null);
+  const [tanggalTukar, setTanggalTukar] = useState(null);
+  const [catatanTukar, setCatatanTukar] = useState('');
+  const [tukarLoading, setTukarLoading] = useState(false);
+  // Bukti Tukar state
+  const [showBuktiTukar, setShowBuktiTukar] = useState(false);
+  const [buktiTukarData, setBuktiTukarData] = useState(null);
   
   const today = new Date().toISOString().split('T')[0];
   
@@ -210,6 +219,172 @@ export default function Invoices() {
     } finally {
       setDeleteLoading(false);
     }
+  };
+
+  // Tukar Faktur functions
+  const openTukarFaktur = (invoice) => {
+    setTukarFakturInvoice(invoice);
+    setTanggalTukar(new Date());
+    setCatatanTukar('');
+    setShowTukarFaktur(true);
+  };
+
+  const handleTukarFaktur = async () => {
+    if (!tukarFakturInvoice || !tanggalTukar) {
+      toast.error('Pilih tanggal tukar faktur');
+      return;
+    }
+
+    setTukarLoading(true);
+    try {
+      const response = await axios.patch(`${API_URL}/invoices-full/${tukarFakturInvoice.id}/tukar-faktur`, {
+        tanggal_tukar: format(tanggalTukar, 'yyyy-MM-dd'),
+        catatan: catatanTukar
+      });
+      toast.success(`Tukar Faktur berhasil! No. Bukti: ${response.data.bukti_tukar_number}`);
+      setShowTukarFaktur(false);
+      setTukarFakturInvoice(null);
+      fetchInvoices();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Gagal tukar faktur');
+    } finally {
+      setTukarLoading(false);
+    }
+  };
+
+  const handlePrintBuktiTukar = async (invoiceId) => {
+    try {
+      const response = await axios.get(`${API_URL}/invoices-full/${invoiceId}/bukti-tukar`);
+      setBuktiTukarData(response.data);
+      setShowBuktiTukar(true);
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Gagal mengambil data bukti tukar');
+    }
+  };
+
+  const printBuktiTukarFaktur = () => {
+    if (!buktiTukarData) return;
+    
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('Popup diblokir. Mohon izinkan popup untuk print.');
+      return;
+    }
+    
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Bukti Tukar Faktur - ${buktiTukarData.bukti_tukar_number}</title>
+        <style>
+          body { font-family: Arial, sans-serif; padding: 30px; text-transform: uppercase; font-size: 11pt; }
+          .header { text-align: center; margin-bottom: 30px; border-bottom: 3px solid #16a34a; padding-bottom: 20px; }
+          .header h1 { margin: 0; color: #16a34a; font-size: 18pt; font-weight: bold; }
+          .header h2 { margin: 10px 0 0 0; color: #334155; font-size: 14pt; }
+          .info-section { margin-bottom: 20px; }
+          .info-row { display: flex; margin-bottom: 8px; }
+          .info-label { width: 180px; font-weight: bold; }
+          .info-value { flex: 1; }
+          table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+          th, td { border: 1px solid #d1d5db; padding: 10px; text-align: left; }
+          th { background: #dcfce7; font-weight: bold; }
+          .text-right { text-align: right; }
+          .total-row { font-weight: bold; background: #f0fdf4; }
+          .footer { margin-top: 50px; display: flex; justify-content: space-between; }
+          .signature { width: 200px; text-align: center; }
+          .signature p { margin-bottom: 60px; font-weight: bold; }
+          .signature-line { border-top: 1px solid #000; padding-top: 5px; }
+          @media print { body { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <h1>BUKTI TANDA TERIMA TUKAR FAKTUR</h1>
+          <h2>${buktiTukarData.bukti_tukar_number}</h2>
+        </div>
+        
+        <div class="info-section">
+          <div class="info-row">
+            <div class="info-label">NO. INVOICE:</div>
+            <div class="info-value">${buktiTukarData.invoice_number}</div>
+          </div>
+          <div class="info-row">
+            <div class="info-label">TANGGAL INVOICE:</div>
+            <div class="info-value">${new Date(buktiTukarData.invoice_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase()}</div>
+          </div>
+          <div class="info-row">
+            <div class="info-label">TANGGAL TUKAR FAKTUR:</div>
+            <div class="info-value">${new Date(buktiTukarData.tanggal_tukar).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase()}</div>
+          </div>
+          <div class="info-row">
+            <div class="info-label">SUPPLIER:</div>
+            <div class="info-value">${buktiTukarData.supplier_name}</div>
+          </div>
+          <div class="info-row">
+            <div class="info-label">PERUSAHAAN:</div>
+            <div class="info-value">${buktiTukarData.company_name}</div>
+          </div>
+          ${buktiTukarData.po_number ? `
+          <div class="info-row">
+            <div class="info-label">NO. PO:</div>
+            <div class="info-value">${buktiTukarData.po_number}</div>
+          </div>
+          ` : ''}
+        </div>
+        
+        <table>
+          <thead>
+            <tr>
+              <th>NO</th>
+              <th>ITEM</th>
+              <th>SATUAN</th>
+              <th class="text-right">QTY</th>
+              <th class="text-right">HARGA</th>
+              <th class="text-right">SUBTOTAL</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${buktiTukarData.items?.map((item, idx) => `
+              <tr>
+                <td>${idx + 1}</td>
+                <td>${item.name}</td>
+                <td>${item.satuan || 'PCS'}</td>
+                <td class="text-right">${item.quantity?.toLocaleString('id-ID')}</td>
+                <td class="text-right">Rp ${item.unit_price?.toLocaleString('id-ID')}</td>
+                <td class="text-right">Rp ${((item.quantity || 0) * (item.unit_price || 0)).toLocaleString('id-ID')}</td>
+              </tr>
+            `).join('')}
+            <tr class="total-row">
+              <td colspan="5" class="text-right">TOTAL:</td>
+              <td class="text-right">Rp ${buktiTukarData.total_amount?.toLocaleString('id-ID')}</td>
+            </tr>
+          </tbody>
+        </table>
+        
+        ${buktiTukarData.catatan ? `
+        <div class="info-section">
+          <div class="info-row">
+            <div class="info-label">CATATAN:</div>
+            <div class="info-value">${buktiTukarData.catatan}</div>
+          </div>
+        </div>
+        ` : ''}
+        
+        <div class="footer">
+          <div class="signature">
+            <p>PENYERAH</p>
+            <div class="signature-line">(${buktiTukarData.supplier_name})</div>
+          </div>
+          <div class="signature">
+            <p>PENERIMA</p>
+            <div class="signature-line">(${buktiTukarData.processed_by || '...........................'})</div>
+          </div>
+        </div>
+      </body>
+      </html>
+    `);
+    printWindow.document.close();
+    printWindow.print();
   };
 
   const handleAddItem = () => {
@@ -1058,15 +1233,39 @@ export default function Invoices() {
                             )}
                             {/* Siap Proses button for AP users */}
                             {invoice.status === 'submitted' && ['account_payable', 'admin'].includes(user?.role) && (
+                              <>
+                                <Button
+                                  size="sm"
+                                  className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                                  onClick={() => handleSubmitToPayment(invoice.id)}
+                                  data-testid={`siap-proses-${invoice.id}`}
+                                  title="Siap Proses - Pindahkan ke Payment Request"
+                                >
+                                  <CheckCircle className="h-4 w-4 mr-1" />
+                                  <span className="text-xs">Siap Proses</span>
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  className="bg-amber-600 hover:bg-amber-700 text-white"
+                                  onClick={() => openTukarFaktur(invoice)}
+                                  data-testid={`tukar-faktur-${invoice.id}`}
+                                  title="Tukar Faktur"
+                                >
+                                  <span className="text-xs">Tukar Faktur</span>
+                                </Button>
+                              </>
+                            )}
+                            {/* Print Bukti Tukar for exchanged invoices */}
+                            {invoice.tukar_faktur && (
                               <Button
                                 size="sm"
-                                className="bg-emerald-600 hover:bg-emerald-700 text-white"
-                                onClick={() => handleSubmitToPayment(invoice.id)}
-                                data-testid={`siap-proses-${invoice.id}`}
-                                title="Siap Proses - Pindahkan ke Payment Request"
+                                className="bg-green-600 hover:bg-green-700 text-white"
+                                onClick={() => handlePrintBuktiTukar(invoice.id)}
+                                data-testid={`print-bukti-tukar-${invoice.id}`}
+                                title="Print Bukti Tukar Faktur"
                               >
-                                <CheckCircle className="h-4 w-4 mr-1" />
-                                <span className="text-xs">Siap Proses</span>
+                                <Printer className="h-4 w-4 mr-1" />
+                                <span className="text-xs">Bukti Tukar</span>
                               </Button>
                             )}
                             {/* Admin Delete Button */}
@@ -1219,6 +1418,126 @@ export default function Invoices() {
                   <span>Dibuat oleh: {selectedInvoice.created_by_name}</span>
                   <span>Status: <StatusBadge status={selectedInvoice.status} /></span>
                 </div>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
+
+        {/* Tukar Faktur Dialog */}
+        <Dialog open={showTukarFaktur} onOpenChange={setShowTukarFaktur}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="text-amber-600">Tukar Faktur</DialogTitle>
+              <p className="text-sm text-slate-600">Invoice akan dipindahkan ke Payment Request setelah tukar faktur</p>
+            </DialogHeader>
+            {tukarFakturInvoice && (
+              <div className="space-y-4">
+                <div className="bg-amber-50 p-3 rounded-lg border border-amber-200">
+                  <p className="font-semibold">{tukarFakturInvoice.invoice_number}</p>
+                  <p className="text-sm text-slate-600">{tukarFakturInvoice.supplier_name}</p>
+                  <p className="text-sm font-mono">Rp {tukarFakturInvoice.total_amount?.toLocaleString('id-ID')}</p>
+                </div>
+                
+                <div className="space-y-2">
+                  <Label>Tanggal Tukar Faktur</Label>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button variant="outline" className="w-full justify-start text-left font-normal">
+                        <CalendarIcon className="mr-2 h-4 w-4" />
+                        {tanggalTukar ? format(tanggalTukar, 'dd MMMM yyyy', { locale: id }) : 'Pilih tanggal'}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0">
+                      <Calendar
+                        mode="single"
+                        selected={tanggalTukar}
+                        onSelect={setTanggalTukar}
+                        initialFocus
+                      />
+                    </PopoverContent>
+                  </Popover>
+                </div>
+                
+                <div className="space-y-2">
+                  <Label>Catatan (Opsional)</Label>
+                  <Input
+                    value={catatanTukar}
+                    onChange={(e) => setCatatanTukar(e.target.value.toUpperCase())}
+                    placeholder="Masukkan catatan..."
+                    data-testid="tukar-faktur-catatan"
+                  />
+                </div>
+                
+                <div className="flex gap-2 justify-end">
+                  <Button variant="outline" onClick={() => setShowTukarFaktur(false)}>
+                    Batal
+                  </Button>
+                  <Button 
+                    className="bg-amber-600 hover:bg-amber-700"
+                    onClick={handleTukarFaktur}
+                    disabled={tukarLoading}
+                    data-testid="confirm-tukar-faktur"
+                  >
+                    {tukarLoading ? 'Memproses...' : 'Tukar Faktur'}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
+
+        {/* Bukti Tukar Faktur Dialog */}
+        <Dialog open={showBuktiTukar} onOpenChange={setShowBuktiTukar}>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle className="flex items-center justify-between">
+                <span className="text-green-600">Bukti Tanda Terima Tukar Faktur</span>
+                <Button size="sm" onClick={printBuktiTukarFaktur} data-testid="print-bukti-tukar-confirm">
+                  <Printer className="h-4 w-4 mr-2" /> Print
+                </Button>
+              </DialogTitle>
+            </DialogHeader>
+            {buktiTukarData && (
+              <div className="space-y-4">
+                <div className="bg-green-50 p-4 rounded-lg border border-green-200">
+                  <p className="font-bold text-lg text-green-700">{buktiTukarData.bukti_tukar_number}</p>
+                </div>
+                
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <p className="text-slate-500">No. Invoice</p>
+                    <p className="font-semibold">{buktiTukarData.invoice_number}</p>
+                  </div>
+                  <div>
+                    <p className="text-slate-500">Tanggal Tukar</p>
+                    <p className="font-semibold">{new Date(buktiTukarData.tanggal_tukar).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+                  </div>
+                  <div>
+                    <p className="text-slate-500">Supplier</p>
+                    <p className="font-semibold">{buktiTukarData.supplier_name}</p>
+                  </div>
+                  <div>
+                    <p className="text-slate-500">Perusahaan</p>
+                    <p className="font-semibold">{buktiTukarData.company_name}</p>
+                  </div>
+                  <div>
+                    <p className="text-slate-500">Total Amount</p>
+                    <p className="font-semibold font-mono">Rp {buktiTukarData.total_amount?.toLocaleString('id-ID')}</p>
+                  </div>
+                  {buktiTukarData.po_number && (
+                    <div>
+                      <p className="text-slate-500">No. PO</p>
+                      <p className="font-semibold">{buktiTukarData.po_number}</p>
+                    </div>
+                  )}
+                </div>
+                
+                {buktiTukarData.catatan && (
+                  <div className="bg-slate-50 p-3 rounded">
+                    <p className="text-sm text-slate-500">Catatan:</p>
+                    <p className="text-sm">{buktiTukarData.catatan}</p>
+                  </div>
+                )}
               </div>
             )}
           </DialogContent>

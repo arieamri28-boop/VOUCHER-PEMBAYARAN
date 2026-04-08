@@ -228,9 +228,10 @@ export default function Recipients() {
                   <Input
                     id="nama"
                     value={formData.nama}
-                    onChange={(e) => setFormData({ ...formData, nama: e.target.value })}
+                    onChange={(e) => setFormData({ ...formData, nama: e.target.value.toUpperCase() })}
                     required
                     data-testid="input-nama"
+                    className="uppercase"
                   />
                 </div>
                 <div>
@@ -238,9 +239,10 @@ export default function Recipients() {
                   <Input
                     id="nomor_rekening"
                     value={formData.nomor_rekening}
-                    onChange={(e) => setFormData({ ...formData, nomor_rekening: e.target.value })}
+                    onChange={(e) => setFormData({ ...formData, nomor_rekening: e.target.value.toUpperCase() })}
                     required
                     data-testid="input-rekening"
+                    className="uppercase"
                   />
                 </div>
                 <div>
@@ -248,10 +250,11 @@ export default function Recipients() {
                   <Input
                     id="nama_bank"
                     value={formData.nama_bank}
-                    onChange={(e) => setFormData({ ...formData, nama_bank: e.target.value })}
+                    onChange={(e) => setFormData({ ...formData, nama_bank: e.target.value.toUpperCase() })}
                     required
                     placeholder="Contoh: BANK BSI, PT. BANK CENTRAL ASIA Tbk."
                     data-testid="input-bank"
+                    className="uppercase"
                   />
                 </div>
                 <div>
@@ -259,9 +262,10 @@ export default function Recipients() {
                   <Input
                     id="kode_bank"
                     value={formData.kode_bank}
-                    onChange={(e) => setFormData({ ...formData, kode_bank: e.target.value })}
+                    onChange={(e) => setFormData({ ...formData, kode_bank: e.target.value.toUpperCase() })}
                     placeholder="Contoh: 451, CENAIDJA"
                     data-testid="input-kode-bank"
+                    className="uppercase"
                   />
                 </div>
                 <div>
@@ -280,8 +284,9 @@ export default function Recipients() {
                     id="email"
                     type="email"
                     value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value.toLowerCase() })}
                     data-testid="input-email"
+                    className="lowercase"
                   />
                 </div>
                 <div className="col-span-2">
@@ -289,8 +294,9 @@ export default function Recipients() {
                   <Input
                     id="alamat"
                     value={formData.alamat}
-                    onChange={(e) => setFormData({ ...formData, alamat: e.target.value })}
+                    onChange={(e) => setFormData({ ...formData, alamat: e.target.value.toUpperCase() })}
                     data-testid="input-alamat"
+                    className="uppercase"
                   />
                 </div>
                 <div>
@@ -298,9 +304,10 @@ export default function Recipients() {
                   <Input
                     id="kota"
                     value={formData.kota}
-                    onChange={(e) => setFormData({ ...formData, kota: e.target.value })}
+                    onChange={(e) => setFormData({ ...formData, kota: e.target.value.toUpperCase() })}
                     placeholder="Contoh: MAKASSAR"
                     data-testid="input-kota"
+                    className="uppercase"
                   />
                 </div>
               </div>

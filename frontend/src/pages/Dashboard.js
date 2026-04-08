@@ -7,7 +7,7 @@ import axios from 'axios';
 import { 
   FileText, Clock, CheckCircle, Package, Building2, 
   PackageCheck, PackageX, PackageMinus, Receipt, CreditCard, AlertTriangle,
-  Timer, AlertCircle
+  Timer, AlertCircle, Banknote
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -55,6 +55,7 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const [enhancedStats, setEnhancedStats] = useState(null);
   const [apDashboard, setApDashboard] = useState(null);
+  const [paymentStatus, setPaymentStatus] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -62,6 +63,10 @@ export default function Dashboard() {
       fetchApDashboard();
     } else {
       fetchEnhancedDashboard();
+    }
+    // Fetch payment status for approval and admin users
+    if (user?.role === 'approval' || user?.role === 'admin') {
+      fetchPaymentStatus();
     }
   }, [user?.role]);
 
@@ -74,6 +79,15 @@ export default function Dashboard() {
       toast.error('Gagal memuat dashboard');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchPaymentStatus = async () => {
+    try {
+      const response = await axios.get(`${API_URL}/dashboard/payment-status`);
+      setPaymentStatus(response.data);
+    } catch (error) {
+      console.error('Failed to fetch payment status:', error);
     }
   };
 
@@ -596,6 +610,115 @@ export default function Dashboard() {
             </CardContent>
           </Card>
         </div>
+
+        {/* Payment Status Section for Approval/Admin */}
+        {paymentStatus && (user?.role === 'approval' || user?.role === 'admin') && (
+          <div className="mt-6">
+            <h3 className="text-lg font-semibold text-slate-700 mb-4 flex items-center gap-2">
+              <CreditCard className="h-5 w-5" />
+              Status Pembayaran
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <Card className="bg-amber-50 border-amber-200">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium text-amber-700">Siap Proses</CardTitle>
+                  <Clock className="h-5 w-5 text-amber-600" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold text-amber-700" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
+                    {paymentStatus.bank_process?.siap_proses || 0}
+                  </div>
+                  <p className="text-xs text-amber-600 mt-1">
+                    Rp {((paymentStatus.bank_process?.siap_proses_amount || 0) / 1000000).toFixed(1)}M
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card className="bg-blue-50 border-blue-200">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium text-blue-700">Diproses Bank</CardTitle>
+                  <Timer className="h-5 w-5 text-blue-600" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold text-blue-700" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
+                    {paymentStatus.bank_process?.diproses_bank || 0}
+                  </div>
+                  <p className="text-xs text-blue-600 mt-1">
+                    Rp {((paymentStatus.bank_process?.diproses_bank_amount || 0) / 1000000).toFixed(1)}M
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card className="bg-emerald-50 border-emerald-200">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium text-emerald-700">Dibayarkan</CardTitle>
+                  <CheckCircle className="h-5 w-5 text-emerald-600" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold text-emerald-700" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
+                    {paymentStatus.bank_process?.dibayarkan || 0}
+                  </div>
+                  <p className="text-xs text-emerald-600 mt-1">
+                    Rp {((paymentStatus.bank_process?.dibayarkan_amount || 0) / 1000000).toFixed(1)}M
+                  </p>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* By Bank */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium flex items-center gap-2">
+                    <span className="px-2 py-1 bg-emerald-100 text-emerald-700 rounded text-xs font-bold">BSI</span>
+                    Bank Syariah Indonesia
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="flex justify-around text-center">
+                    <div>
+                      <div className="text-lg font-bold text-amber-600">{paymentStatus.by_bank?.BSI?.siap_proses || 0}</div>
+                      <div className="text-xs text-slate-500">Siap</div>
+                    </div>
+                    <div>
+                      <div className="text-lg font-bold text-blue-600">{paymentStatus.by_bank?.BSI?.diproses_bank || 0}</div>
+                      <div className="text-xs text-slate-500">Proses</div>
+                    </div>
+                    <div>
+                      <div className="text-lg font-bold text-emerald-600">{paymentStatus.by_bank?.BSI?.dibayarkan || 0}</div>
+                      <div className="text-xs text-slate-500">Selesai</div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium flex items-center gap-2">
+                    <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs font-bold">BRI</span>
+                    Bank Rakyat Indonesia
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="flex justify-around text-center">
+                    <div>
+                      <div className="text-lg font-bold text-amber-600">{paymentStatus.by_bank?.BRI?.siap_proses || 0}</div>
+                      <div className="text-xs text-slate-500">Siap</div>
+                    </div>
+                    <div>
+                      <div className="text-lg font-bold text-blue-600">{paymentStatus.by_bank?.BRI?.diproses_bank || 0}</div>
+                      <div className="text-xs text-slate-500">Proses</div>
+                    </div>
+                    <div>
+                      <div className="text-lg font-bold text-emerald-600">{paymentStatus.by_bank?.BRI?.dibayarkan || 0}</div>
+                      <div className="text-xs text-slate-500">Selesai</div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        )}
       </div>
     </Layout>
   );

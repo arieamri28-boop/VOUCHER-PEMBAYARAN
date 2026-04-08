@@ -27,6 +27,19 @@ Aplikasi multi-user billing dan payment dengan fitur Purchase Order (PO) creatio
 - [x] Komponen reusable `DeleteConfirmDialog.js`
 - [x] Dialog konfirmasi dengan detail transaksi dan input alasan
 
+#### Phase 10 - Bug Fixes & Enhancements (NEW - Feb 2026)
+**Bug Fixes:**
+- [x] PO Partial: Masih muncul di gudang jika belum semua item di-submit ke invoice
+- [x] Dashboard: Menampilkan status pembayaran (Siap Proses, Diproses Bank, Dibayarkan)
+- [x] Data Penerima: Auto-uppercase untuk semua field kecuali email (lowercase)
+
+**New Features:**
+- [x] **Tukar Faktur**: AP user dapat melakukan tukar faktur yang otomatis masuk ke Payment Request
+- [x] Endpoint POST `/api/invoices-full/{id}/tukar-faktur`
+- [x] Print bukti tanda terima tukar faktur
+- [x] Endpoint GET `/api/invoices-full/{id}/bukti-tukar`
+- [x] **Dashboard Payment Status**: Endpoint `/api/dashboard/payment-status` untuk tracking pembayaran
+
 #### Phase 8 - Bank Processing & Data Penerima
 **Menu Data Penerima:**
 - [x] CRUD data penerima (Nama, No. Rekening, Nama Bank, Kode Bank, No. WA, Email, Kota)
