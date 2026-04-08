@@ -75,6 +75,8 @@ export default function Invoices() {
     items: [{ name: '', satuan: 'pcs', quantity: 1, quantity_display: '1', unit_price: 0, unit_price_display: '', delivery_date: '' }],
     has_ppn: false,
     ppn_percentage: 11,
+    pph_type: '',
+    pph_percentage: 0,
     notes: ''
   };
   
@@ -556,6 +558,8 @@ export default function Invoices() {
       })),
       has_ppn: invoice.has_ppn || false,
       ppn_percentage: invoice.ppn_percentage || 11,
+      pph_type: invoice.pph_type || '',
+      pph_percentage: invoice.pph_percentage || 0,
       notes: invoice.notes || ''
     });
     setShowEdit(true);
@@ -719,6 +723,7 @@ export default function Invoices() {
   // Calculations
   const subtotal = formData.items.reduce((sum, item) => sum + (item.quantity * item.unit_price), 0);
   const ppnAmount = formData.has_ppn ? subtotal * (formData.ppn_percentage / 100) : 0;
+  const pphAmount = (formData.pph_type && formData.pph_percentage > 0) ? subtotal * (formData.pph_percentage / 100) : 0;
   const totalAmount = subtotal + ppnAmount;
 
   // Form component (reusable for create and edit)
@@ -1037,6 +1042,59 @@ export default function Invoices() {
         )}
       </div>
 
+      {/* PPh Section */}
+      <div className="space-y-2 border rounded-lg p-4 bg-rose-50">
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id={isEdit ? "edit_has_pph" : "has_pph"}
+            checked={formData.pph_type !== '' && formData.pph_type !== null}
+            onCheckedChange={(checked) => setFormData({ ...formData, pph_type: checked ? 'PPh23' : '', pph_percentage: checked ? 2 : 0 })}
+          />
+          <Label htmlFor={isEdit ? "edit_has_pph" : "has_pph"} className="cursor-pointer text-rose-700 font-medium">Potongan PPh (Pajak Penghasilan)</Label>
+        </div>
+        {formData.pph_type && (
+          <div className="space-y-3 pl-6">
+            <div className="space-y-2">
+              <Label htmlFor={isEdit ? "edit_pph_type" : "pph_type"}>Jenis PPh</Label>
+              <Select
+                value={formData.pph_type}
+                onValueChange={(value) => {
+                  let defaultPercentage = 0;
+                  if (value === 'PPh21') defaultPercentage = 5;
+                  else if (value === 'PPh23') defaultPercentage = 2;
+                  else if (value === 'PPh4(2)') defaultPercentage = 10;
+                  setFormData({ ...formData, pph_type: value, pph_percentage: defaultPercentage });
+                }}
+              >
+                <SelectTrigger className="w-48" data-testid="pph-type-select">
+                  <SelectValue placeholder="Pilih jenis PPh" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="PPh21">PPh 21 (Tenaga Kerja)</SelectItem>
+                  <SelectItem value="PPh23">PPh 23 (Jasa/Sewa)</SelectItem>
+                  <SelectItem value="PPh4(2)">PPh 4 ayat 2 (Final)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor={isEdit ? "edit_pph_percentage" : "pph_percentage"}>Persentase PPh (%)</Label>
+              <Input
+                id={isEdit ? "edit_pph_percentage" : "pph_percentage"}
+                type="number"
+                value={formData.pph_percentage}
+                onChange={(e) => setFormData({ ...formData, pph_percentage: parseFloat(e.target.value) || 0 })}
+                min="0"
+                max="100"
+                step="0.1"
+                className="w-32"
+                data-testid="pph-percentage-input"
+              />
+              <p className="text-xs text-rose-600">* PPh dihitung dari nilai sebelum PPN (Subtotal)</p>
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* Calculation Summary */}
       <div className="bg-orange-50 border border-orange-200 p-4 rounded-lg space-y-2">
         <div className="flex justify-between text-sm">
@@ -1049,10 +1107,22 @@ export default function Invoices() {
             <span className="font-mono">Rp {ppnAmount.toLocaleString('id-ID')}</span>
           </div>
         )}
+        {formData.pph_type && pphAmount > 0 && (
+          <div className="flex justify-between text-sm text-rose-600">
+            <span>{formData.pph_type} ({formData.pph_percentage}%) - dari Subtotal</span>
+            <span className="font-mono">- Rp {pphAmount.toLocaleString('id-ID')}</span>
+          </div>
+        )}
         <div className="flex justify-between font-bold text-lg border-t pt-2">
           <span>Total Invoice</span>
           <span className="font-mono text-orange-600">Rp {totalAmount.toLocaleString('id-ID')}</span>
         </div>
+        {formData.pph_type && pphAmount > 0 && (
+          <div className="flex justify-between text-sm text-emerald-600 border-t pt-2">
+            <span>Nilai Dibayarkan (setelah PPh)</span>
+            <span className="font-mono font-bold">Rp {(totalAmount - pphAmount).toLocaleString('id-ID')}</span>
+          </div>
+        )}
       </div>
 
       {/* Notes */}

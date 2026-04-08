@@ -277,6 +277,10 @@ class InvoiceFull(BaseModel):
     has_ppn: bool = False
     ppn_percentage: float = 0
     ppn_amount: float = 0
+    # PPh fields for AP user
+    pph_type: Optional[Literal["PPh21", "PPh23", "PPh4(2)"]] = None
+    pph_percentage: float = 0
+    pph_amount: float = 0
     total_amount: float
     status: DocumentStatus = "draft"
     created_by: str
@@ -308,6 +312,8 @@ class InvoiceFullCreate(BaseModel):
     items: List[dict]
     has_ppn: bool = False
     ppn_percentage: float = 0
+    pph_type: Optional[Literal["PPh21", "PPh23", "PPh4(2)"]] = None
+    pph_percentage: float = 0
     notes: Optional[str] = None
     invoice_date: Optional[str] = None  # Manual invoice date
 
@@ -322,6 +328,8 @@ class InvoiceFullUpdate(BaseModel):
     items: Optional[List[dict]] = None
     has_ppn: Optional[bool] = None
     ppn_percentage: Optional[float] = None
+    pph_type: Optional[Literal["PPh21", "PPh23", "PPh4(2)"]] = None
+    pph_percentage: Optional[float] = None
     invoice_date: Optional[str] = None  # Manual invoice date
     notes: Optional[str] = None
 
@@ -1438,6 +1446,15 @@ async def create_invoice_full(invoice_data: InvoiceFullCreate, current_user: Use
     ppn_amount = 0
     if invoice_data.has_ppn:
         ppn_amount = subtotal * (invoice_data.ppn_percentage / 100)
+    
+    # Calculate PPh - applied on subtotal (before PPN)
+    pph_amount = 0
+    pph_type = invoice_data.pph_type
+    pph_percentage = invoice_data.pph_percentage or 0
+    if pph_type and pph_percentage > 0:
+        pph_amount = subtotal * (pph_percentage / 100)
+    
+    # Total = Subtotal + PPN - PPh (PPh mengurangi nilai yang dibayarkan)
     total_amount = subtotal + ppn_amount
     
     # Use manual invoice date if provided, otherwise use current date
@@ -1461,6 +1478,9 @@ async def create_invoice_full(invoice_data: InvoiceFullCreate, current_user: Use
         has_ppn=invoice_data.has_ppn,
         ppn_percentage=invoice_data.ppn_percentage,
         ppn_amount=ppn_amount,
+        pph_type=pph_type,
+        pph_percentage=pph_percentage,
+        pph_amount=pph_amount,
         total_amount=total_amount,
         created_by=current_user.id,
         created_by_name=current_user.name,

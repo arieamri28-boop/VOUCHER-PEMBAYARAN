@@ -32,6 +32,7 @@ Aplikasi multi-user billing dan payment dengan fitur Purchase Order (PO) creatio
 - [x] PO Partial: Masih muncul di gudang jika belum semua item di-submit ke invoice
 - [x] Dashboard: Menampilkan status pembayaran (Siap Proses, Diproses Bank, Dibayarkan)
 - [x] Data Penerima: Auto-uppercase untuk semua field kecuali email (lowercase)
+- [x] Invoice Proses Bayar: Sekarang muncul untuk user Approval (sebelumnya hanya AP)
 
 **New Features:**
 - [x] **Tukar Faktur**: AP user dapat melakukan tukar faktur yang otomatis masuk ke Payment Request
@@ -39,6 +40,7 @@ Aplikasi multi-user billing dan payment dengan fitur Purchase Order (PO) creatio
 - [x] Print bukti tanda terima tukar faktur
 - [x] Endpoint GET `/api/invoices-full/{id}/bukti-tukar`
 - [x] **Dashboard Payment Status**: Endpoint `/api/dashboard/payment-status` untuk tracking pembayaran
+- [x] **PPh pada Invoice**: Field PPh 21/23/4(2) dengan persentase untuk menghitung potongan dari subtotal
 
 #### Phase 8 - Bank Processing & Data Penerima
 **Menu Data Penerima:**

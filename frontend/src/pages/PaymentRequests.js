@@ -60,8 +60,8 @@ export default function PaymentRequests() {
       const requestsRes = await axios.get(`${API_URL}/payment-requests`);
       setRequests(requestsRes.data);
       
-      // For AP user, fetch invoices with proses_bayar status
-      if (user?.role === 'account_payable' || user?.role === 'admin') {
+      // For AP, approval, and admin users, fetch invoices with proses_bayar status
+      if (user?.role === 'account_payable' || user?.role === 'approval' || user?.role === 'admin') {
         const invoicesRes = await axios.get(`${API_URL}/invoices-full/proses-bayar`);
         setInvoicesProsesBayar(invoicesRes.data);
       }
@@ -333,8 +333,8 @@ export default function PaymentRequests() {
           </div>
         </div>
 
-        {/* Invoices Proses Bayar Section - For AP users */}
-        {(user?.role === 'account_payable' || user?.role === 'admin') && (
+        {/* Invoices Proses Bayar Section - For AP, Approval, and Admin users */}
+        {(user?.role === 'account_payable' || user?.role === 'approval' || user?.role === 'admin') && (
           <Card className="border-l-4 border-l-indigo-500">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
