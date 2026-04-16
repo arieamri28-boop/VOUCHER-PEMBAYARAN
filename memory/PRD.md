@@ -48,6 +48,17 @@ Aplikasi multi-user billing dan payment dengan fitur Purchase Order (PO) creatio
 - [x] User Approval - Proses ke Bank: Tombol BSI/BRI dan "Proses ke Bank" muncul di Invoice Proses Bayar
 - [x] Proses Bank Re-Export: Transaksi yang sudah export bisa di-export lagi dengan history tanggal export
 
+#### Phase 12 - Voucher Pembayaran & PO Tracking (Apr 16, 2026)
+**New Features:**
+- [x] **Print Voucher Pembayaran**: Tombol print voucher untuk AP user di Invoices dan Approval user di Payment Requests
+- [x] **PPh & Admin Bank Display**: Detail invoice di Payment Requests menampilkan info PPh dan Admin Bank
+- [x] **Admin Bank Propagation Fix**: Nilai admin_bank dari invoice sekarang diteruskan ke Bank Process saat proses ke bank
+
+**Bug Fixes:**
+- [x] **PO Partial Item Tracking**: Submit Invoice sekarang menggunakan API remaining-items, item yang sudah fully invoiced tidak muncul lagi
+- [x] **DocumentStatus enum**: Menambahkan 'bank_process' ke DocumentStatus Literal agar invoice dengan status tersebut tidak error 500
+- [x] **Admin Bank hardcoded 0**: Fix backend yang selalu set admin_bank=0 saat membuat bank process item dari invoice
+
 **New Endpoints:**
 - [x] GET `/api/purchase-orders/{po_id}/remaining-items` - Item yang belum di-invoice
 - [x] POST `/api/payment-requests/process-to-bank` - Proses invoice ke bank untuk approval
