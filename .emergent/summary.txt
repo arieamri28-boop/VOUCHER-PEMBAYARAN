@@ -1,158 +1,153 @@
 <analysis>### original_problem_statement
-The user initially requested to implement sorting on the invoices table and change the invoice date to a manual date picker. This was followed by a series of extensive feature requests:
-
-**1. AP & Gudang Workflow Overhaul (Completed):**
-- Reworked the Accounts Payable (AP) and Warehouse (Gudang) user workflows, including a new AP dashboard with Debt Aging, a read-only PO view, and a Siap Proses flow to move invoices to payment requests.
-
-**2. Internal User Workflow (Completed):**
-- Implemented a new Internal user role with a simplified workflow: login redirects to a payment request form, and upon submission, the user can either create another request or log out. The form includes a searchable dropdown for Tipe Request and auto-populating fields for recipient data.
-
-**3. Approval User Workflow (Completed):**
-- Added a Data Penerima menu to manage recipient bank details.
-- Implemented a bank selection feature (BSI/BRI) on the payment request page.
-- Created a Proses Bank menu that summarizes payments by bank, allows users to input admin fees and PPh (tax), calculates the final transaction amount, and exports the data to bank-specific file formats (XLSX for BRI, TXT for BSI).
-- A menu for Upload bukti transaksi was requested, and a placeholder page was created.
-
-**4. Admin Delete Functionality (New Request):**
-- The user's latest request is for the  user to have the ability to delete any transaction across the application, with a confirmation step.
+The user initially requested to implement a global Admin Delete functionality across the application for all transaction types. Following its successful implementation, the user provided a series of QA feedback and feature enhancements focusing on Accounts Payable (AP), Warehouse (Gudang), Approval, and Internal user workflows. 
 
 **PRODUCT REQUIREMENTS:**
-- Refer to the detailed requirements in the initial handoff summary and the latest user messages regarding the Approval and Admin workflows.
+- **Admin Delete:**  role can delete any transaction across all pages with a confirmation dialog and deletion logging.
+- **PO Partial Tracking (Gudang):** Items fully received in a partial PO should not appear in subsequent receiving or invoice submission forms.
+- **Tukar Faktur (AP):** AP users need a Tukar Faktur feature for submitted invoices, which changes the status to  and allows printing a Bukti Tanda Terima Tukar Faktur.
+- **PPh & Admin Bank (AP):** AP users must be able to input PPh 21/23/4(2) percentage and Admin Bank nominals when creating an invoice. These values must carry over to the Approval user.
+- **Approval Workflow:** Approval users must see invoices ready for payment, select banks (BSI/BRI), process them to the bank, and have the ability to re-export bank processing data with export history.
+- **Internal Payment Request:** Must auto-generate a unique ID () visible on documents and success dialogs.
+- **Voucher Pembayaran:** AP and Approval users need a Print Voucher Pembayaran feature that strictly matches a provided PDF template.
 
-### **User's preferred language**
-Bahasa Indonesia. The next agent MUST respond in Bahasa Indonesia.
+**User's preferred language**: Bahasa Indonesia. (You MUST respond in the user's preferred language only).
 
-### **what currently exists?**
-The application is a full-stack solution with a React frontend and a FastAPI backend for managing financial workflows like purchase orders, invoices, and payment requests. It features role-based access control for , , , , and  users. All major requested features, including the AP/Gudang overhaul, the Internal user flow, and the Approval user's bank processing workflow (including data calculation and export), have been implemented and tested.
+**what currently exists?** 
+A full-stack React and FastAPI application for billing and payment management. It supports multiple roles (, , , , ). The system handles PO generation, partial receiving, invoice creation with PPh and Admin Bank deductions, a Tukar Faktur flow, and a bank processing flow that exports data to BSI/BRI formats. A global Admin Delete feature with logging is fully integrated. 
 
-### **Last working item**
-The agent was about to start working on the newest user request to grant  users the ability to delete any transaction. The user provided clarifications that the  should be able to delete all transaction types after a confirmation dialog.
+**Last working item**: 
+- **Last item agent was working**: Implementing the Print Voucher Pembayaran feature and adding the  input for AP users. The agent updated the backend  model, added the  input to , and added the  HTML template/function to . The agent just took a screenshot to verify the Voucher button appears for AP users.
+- **Status**: IN PROGRESS
+- **Agent Testing Done**: Y (Screenshot for AP Invoices)
+- **Which testing method agent to use?** Frontend testing agent / Screenshot tool to verify the Voucher Pembayaran prints correctly and UI renders correctly for both AP and Approval users.
+- **User Testing Done**: N
 
-- **Last item agent was working:** Implement a feature for the  user to delete any transaction.
-- **Status:** NOT STARTED
-- **Agent Testing Done:** N/A
-- **Which testing method agent to use?** Both. Use the backend testing agent to verify the new delete endpoint and its role-based protection. Use the frontend testing agent to verify the delete button and confirmation dialog appear correctly for the admin user.
-- **User Testing Done:** N/A
+**All Pending/In progress Issue list**: 
+  - Issue 1: Print Voucher Pembayaran missing in Approval Page
+     - Attempted fixes: The agent added  to  (AP User) but has not yet implemented it in  (Approval User).
+     - Next debug checklist: Edit  to include the  logic and add the Voucher print button for Approval users. Verify the HTML print layout strictly matches the provided  analysis.
+     - Why fix this issue and what will be achieved with the fix? Completes the user's latest request for both AP and Approval users to print payment vouchers.
+     - Status: IN PROGRESS
+     - Is recurring issue? N
+     - Should Test frontend/backend/both after fix? Frontend
+     - Blocked on other issue: None
+     
+  - Issue 2: Gudang PO Partial Item Tracking
+     - Attempted fixes: Agent attempted to adjust backend PO logic but did not finish the frontend updates. Currently, when items are fully received in a partial PO, they incorrectly still appear as options in subsequent receiving/invoice submissions for that PO.
+     - Next debug checklist: Check  modal logic where items are rendered for partial receipt/invoice. Ensure items where  equals the sum of  are filtered out or disabled.
+     - Why fix this issue and what will be achieved with the fix? Prevents Gudang users from over-receiving or double-invoicing items that have already been fulfilled.
+     - Status: PENDING
+     - Is recurring issue? N
+     - Should Test frontend/backend/both after fix? Both
+     - Blocked on other issue: None
 
-### **All Pending/In progress Issue list**
-There are no known pending bugs or issues. All work is feature-driven.
+**In progress Task List**: 
+  - Task 1: Implement Admin Bank input for AP
+     - Where to resume: Verify if  value saved during AP Invoice creation successfully propagates and displays correctly in the Approval user's view ( & ).
+     - What will be achieved with this? Ensures deductions are properly calculated down the pipeline.
+     - Status: TESTING PENDING
+     - Should Test frontend/backend/both after fix? Frontend
+     - Blocked on something: None
 
-### **In progress Task List**
-There are no tasks currently in progress.
+**Upcoming and Future Tasks**:
+  - P1: Refactoring backend  using FastAPI's  to split endpoints into logical modules.
+  - P2: Refactoring frontend  into smaller sub-components.
+  - Future: Integrate Email/WhatsApp for notifications (currently mocked/placeholder).
+  - Future: Dashboard analytics for bank processes.
+  - Future: Restore/undo delete feature (since data is preserved in ).
 
-### **Upcoming and Future Tasks**
-- **P0: Implement Admin Delete Functionality:** The highest priority task from the latest user request.
-    - **Backend:** Create a new, generic  endpoint. This endpoint must be protected to ensure only users with the  role can access it. It needs to handle the deletion of various transaction types (e.g., Invoices, Payment Requests, Internal Payment Requests).
-    - **Frontend:** Conditionally render a Delete button next to transactions in all relevant lists/tables, visible only to the  user. This button should trigger a confirmation modal before calling the delete API.
+**Completed work in this session**:
+- Implemented global Admin Delete across all transaction types with  tracking.
+- Added Delete UI to , , , , and .
+- Implemented Tukar Faktur feature for AP users (status change + Print Bukti Tukar).
+- Added PPh 21/23/4(2) percentage calculation logic to Invoice creation.
+- Fixed Approval user visibility for Invoice Proses Bayar.
+- Implemented Bank Process Re-export with last export date history.
+- Auto-uppercase text conversion for  form (except email).
+- Added dashboard metrics for Bank Process payment statuses.
 
-- **P1: Implement Upload Bukti Transaksi (Upload Transaction Proof):** This is the final part of the Approval workflow. The placeholder page  already exists.
-    - **Where to resume:** The task involves building out the functionality in  and creating the corresponding backend logic.
-    - **What will be achieved:** Users will be able to upload transaction proof files for payments that have been processed and exported from the Proses Bank menu.
-    - **Backend:** Create an endpoint to handle file uploads and associate them with the correct transaction record.
-    - **Frontend:** Implement the file upload UI and logic on the  page.
+**Earlier issues found/mentioned but not fixed**:
+  - None (All earlier feedback from the user in this session was addressed except the Gudang PO Item tracking).
 
-- **Future Task: Send Proof via Email/WA:** The user mentioned a future desire to send the uploaded transaction proofs via email or WhatsApp. This is a backlog item.
+**Known issue recurrence from previous fork**:
+  - Recurrence count: 0
+  - Status: NONE
 
-### **Completed work in this session**
-- **Feature:** Implemented the complete Internal user workflow, including the dedicated login-to-form flow, searchable dropdowns, and post-submission logic.
-- **Feature:** Implemented the Approval user workflow, which included:
-    - CRUD functionality for Data Penerima (Recipients).
-    - Bank selection (BSI/BRI) on the Payment Request page.
-    - A Proses Bank page with dynamic calculations for PPh and admin fees.
-    - Export functionality to generate bank-specific files ( for BRI,  for BSI) based on user-provided templates.
-- **Testing:** Successfully used the testing agent to validate the Internal user and Approval workflows. The agent found and fixed a bug in the BSI export logic.
-- **Dependencies:** Added  to the backend for Excel file generation.
-
-### **Earlier issues found/mentioned but not fixed**
-- **Issue 1:** A minor, non-breaking React hydration warning () was reported by the testing agent. The agent investigated  but could not locate the source of the issue, suspecting it originates from a third-party library. It was deferred as a low-priority issue.
-
-### **Known issue recurrence from previous fork**
-None.
-
-### **Code Architecture**
+**Code Architecture**:
 
 
-### **Key Technical Concepts**
-- **Frontend:** React, Axios, Conditional Rendering (role-based), state management with Hooks.
-- **Backend:** FastAPI, SQLModel (ORM), Role-Based Access Control (RBAC).
-- **File Generation:** Server-side generation of XLSX () and TXT files for bank payment processing.
+**Key Technical Concepts**:
+- Frontend: React, Axios, Shadcn UI, TailwindCSS, Role-based rendering.
+- Backend: FastAPI, Motor (Async MongoDB), Pydantic Models.
+- Browser-based Print formatting (Window.open with raw HTML/CSS injected).
 
-### **key DB schema**
-- **User:** Extended with fields for bank details (, , etc.).
-- **PaymentRequest:** Extended with fields for bank processing (, , , ).
-- **InternalPaymentRequest:** New model to handle requests from the  user.
-- **Recipient:** New model to store reusable recipient bank information.
+**key DB schema**:
+- : , , , , .
+- : Added  (bool), , , , .
+- : Added , .
 
-### **changes in tech stack**
-- Added  to  for Excel export functionality.
+**changes in tech stack**:
+- None
 
-### **All files of reference**
-- : Heavily modified with new models and endpoints for Internal users, Recipients, and Bank Processing/Export.
-- : New page for managing recipients.
-- : New page for the bank processing workflow.
-- : New placeholder page for transaction proof uploads.
-- : Modified to add bank selection UI and logic.
-- : New component for the  user's dedicated form.
-- , : Updated with new routes and menu items.
+**All files of reference**:
+- : Heavily updated with PPh/Admin bank logic, new delete endpoints, and bank process endpoints.
+- : Updated with Tukar Faktur, PPh, Admin Bank, and Voucher print logic.
+- : Needs Voucher print logic; handles Approval workflow.
+- : Created in this session for the Admin Delete flow.
+- : Updated for re-exporting logic.
 
-### **Areas that need refactoring**
-- **Backend ():** This file has grown significantly and now contains logic for many distinct features. It should be refactored using FastAPI's  to split endpoints into logical modules (e.g., , ).
-- **Frontend ():** This component is now very complex, handling multiple data views and user interactions. It would benefit from being broken down into smaller, more focused sub-components.
+**Areas that need refactoring**:
+-  is extremely large (~3100 lines) and strictly needs  breakdown.
+-  and  are large and complex.
 
-### **key api endpoints**
-- : Creates a payment request for the  user.
-- , : CRUD endpoints for recipients.
-- : Moves selected payment requests to the bank processing stage.
-- : Fetches transactions for the bank processing summary view.
-- : Exports the bank processing summary to a file.
-- : Updates admin fees and PPh for transactions in the processing stage.
-
-### **Critical Info for New Agent**
-- **You must communicate with the user in Bahasa Indonesia.**
-- Your immediate task is to implement the Admin Delete feature as specified by the user. Do not work on anything else first.
-- The Upload Bukti Transaksi feature is the next logical task, as the placeholder page already exists.
-- The  file is becoming a monolith. Consider proposing a refactoring task to the user after the current high-priority features are complete.
-
-### **documents and test reports created in this job**
+**key api endpoints**:
 - 
 - 
 - 
-- User-provided templates (artifacts):
-    - 
-    - 
+- 
 
-### **Last 10 User Messages and any pending HUMAN messages**
-1.  User confirmed requirements for the admin delete feature:  role, affects all transaction types, and requires a confirmation dialog.
-2.  Agent asked clarifying questions about the admin delete feature.
-3.  User requested that the  user should be able to delete transactions for all users.
-4.  Agent completed the Approval user workflow and called the  tool.
-5.  Agent updated .
-6.  Testing agent reported 95-100% success for the Approval workflow and applied a bugfix for BSI export.
-7.  Agent initiated the testing agent for the Approval workflow.
-8.  Agent took a screenshot of the completed Proses Bank UI.
-9.  Agent took a screenshot of the Payment Request page with new bank selection checkboxes.
-10.  User provided the TXT template for BSI exports.
+**Critical Info for New Agent**:
+- **Language**: You MUST speak to the user in **Bahasa Indonesia**.
+- Ensure  and  correctly deduct from the total nominal in the Approval stage. 
+- The  print function must be made available for **both** AP () and Approval () users. Currently, it's only partially added to AP.
+- The  and  rely on raw HTML strings rendered into a new browser window. Ensure styling uses inline or standard print CSS.
 
-### **Project Health Check:**
-- **Broken:** None
-- **Mocked:** The  page is a placeholder with no backend functionality.
+**documents and test reports created in this job**:
+-  (Updated)
+-  (Testing Agent report for Admin Delete)
 
-### **3rd Party Integrations**
-None.
+**Last 10 User Messages and any pending HUMAN messages**:
+1.  User requested: AP can input Admin Bank/PPh, Internal requests need unique numbers, and print Voucher Pembayaran for AP/Approval based on PDF format.
+2.  User reported error Proses ke Bank () and requested text change on Bukti Tukar Faktur (PENYERAH -> DISERAHKAN).
+3.  User reported issues: Gudang partial PO items shouldn't reappear, AP Print Tukar Faktur missing after refresh, Approval Proses ke Bank button missing, Proses Bank should allow re-exporting.
+4.  User requested: Invoice siap bayar not showing for approval, AP needs PPh 21/23/4(2) percentage input, Print Tukar Faktur not working.
+5.  User reported 5 issues: PO partial disappears from Gudang if not fully submitted, AP Tukar Faktur flow missing, AP to Approval visibility issue, Data Penerima needs auto-uppercase (except email), Dashboard Bank Process not updating.
+6.  User points out missing delete buttons on specific tables (Payment Requests Legacy, Proses Bank, Upload Bukti Transaksi). Provides images.
+7.  User says masih ada data y7ang tidak bisa dihapus (There's still data that cannot be deleted).
+8.  User adds credits.
+9.  User answers plan questions: 1. Yes (Do Admin Delete), 2. None (Skip Upload Bukti), 3. Need (Refactoring later).
+10.  User agrees to the refactoring options (APIRouter, Sub-components).
 
-### **Testing status**
-- **Testing agent used after significant changes:** YES
-- **Troubleshoot agent used after agent stuck in loop:** NO
-- **Test files created:** None (Testing done via testing agent reports)
-- **Known regressions:** None
+**Project Health Check:**
+- Broken: None
+- Mocked: Email and WhatsApp notifications.
 
-### **Credentials to test flow:**
-- **Warehouse:**  / 
-- **AP:**  / 
-- **Admin:**  / 
-- **Internal:**  / 
-- **Approval:**  / 
+**3rd Party Integrations**:
+- None
 
-### **What agent forgot to execute**
-- The implementation for the Upload Bukti Transaksi feature was requested, and while a placeholder page was created, the core functionality (file upload and backend logic) was not built. This is now captured as an upcoming task.
-- A minor React hydration warning was identified by the testing agent but was deferred due to being non-critical.</analysis>
+**Testing status**:
+- Testing agent used after significant changes: YES (For Admin Delete)
+- Troubleshoot agent used after agent stuck in loop: NO
+- Test files created: None
+- Known regressions: None
+
+**Credentials to test flow**:
+- Admin:  /  (or  / )
+- AP:  / 
+- Approval:  / 
+- Gudang:  / 
+- Internal:  / 
+
+**What agent forgot to execute**:
+- The agent started the PO Partial Item tracking logic (Gudang) but got distracted by other feedback and forgot to complete the frontend item filtering.
+- The agent created the Print Voucher Pembayaran logic for the AP user but hasn't yet copied/implemented it for the Approval user ().</analysis>

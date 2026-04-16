@@ -236,6 +236,157 @@ export default function PaymentRequests() {
     setDeleteDialogOpen(true);
   };
 
+  // Print Voucher Pembayaran function
+  const printVoucherPembayaran = (invoice) => {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('Popup diblokir. Mohon izinkan popup untuk print.');
+      return;
+    }
+    
+    const today = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    const subtotal = invoice.subtotal || invoice.total_amount || 0;
+    const ppnAmount = invoice.ppn_amount || 0;
+    const pphAmount = invoice.pph_amount || 0;
+    const adminBank = invoice.admin_bank || 0;
+    const totalInvoice = invoice.total_amount || 0;
+    const nilaiDibayarkan = totalInvoice - pphAmount - adminBank;
+    
+    // Terbilang function
+    const terbilang = (angka) => {
+      const huruf = ['', 'SATU', 'DUA', 'TIGA', 'EMPAT', 'LIMA', 'ENAM', 'TUJUH', 'DELAPAN', 'SEMBILAN', 'SEPULUH', 'SEBELAS'];
+      if (angka < 12) return huruf[angka];
+      if (angka < 20) return huruf[angka - 10] + ' BELAS';
+      if (angka < 100) return huruf[Math.floor(angka / 10)] + ' PULUH ' + huruf[angka % 10];
+      if (angka < 200) return 'SERATUS ' + terbilang(angka - 100);
+      if (angka < 1000) return huruf[Math.floor(angka / 100)] + ' RATUS ' + terbilang(angka % 100);
+      if (angka < 2000) return 'SERIBU ' + terbilang(angka - 1000);
+      if (angka < 1000000) return terbilang(Math.floor(angka / 1000)) + ' RIBU ' + terbilang(angka % 1000);
+      if (angka < 1000000000) return terbilang(Math.floor(angka / 1000000)) + ' JUTA ' + terbilang(angka % 1000000);
+      if (angka < 1000000000000) return terbilang(Math.floor(angka / 1000000000)) + ' MILIAR ' + terbilang(angka % 1000000000);
+      return terbilang(Math.floor(angka / 1000000000000)) + ' TRILIUN ' + terbilang(angka % 1000000000000);
+    };
+    
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Voucher Pembayaran - ${invoice.invoice_number}</title>
+        <style>
+          body { font-family: Arial, sans-serif; padding: 20px; font-size: 10pt; }
+          .header { text-align: center; margin-bottom: 20px; }
+          .header h1 { margin: 0; font-size: 14pt; font-weight: bold; text-decoration: underline; }
+          .company-name { font-size: 12pt; font-weight: bold; margin-bottom: 5px; }
+          .voucher-info { display: flex; justify-content: space-between; margin-bottom: 15px; }
+          .voucher-info div { }
+          .info-row { margin-bottom: 5px; }
+          .info-label { display: inline-block; width: 120px; }
+          table { width: 100%; border-collapse: collapse; margin: 15px 0; }
+          th, td { border: 1px solid #000; padding: 6px 8px; text-align: left; }
+          th { background: #f0f0f0; font-weight: bold; }
+          .text-right { text-align: right; }
+          .text-center { text-align: center; }
+          .total-section { margin-top: 10px; }
+          .total-row { display: flex; justify-content: space-between; padding: 3px 0; }
+          .total-row.bold { font-weight: bold; }
+          .terbilang { font-style: italic; margin: 10px 0; padding: 8px; border: 1px solid #ccc; background: #f9f9f9; }
+          .signatures { display: flex; justify-content: space-between; margin-top: 30px; }
+          .signature-box { width: 22%; text-align: center; }
+          .signature-box p { margin: 5px 0; }
+          .signature-line { border-top: 1px solid #000; margin-top: 50px; padding-top: 5px; }
+          @media print { body { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <div class="company-name">${invoice.company_name || 'PT. SAESAMI BAROKAH ABADI'}</div>
+          <h1>VOUCHER PEMBAYARAN</h1>
+        </div>
+        
+        <div class="voucher-info">
+          <div>
+            <div class="info-row"><span class="info-label">NO VOUCHER</span>: VP-${invoice.invoice_number}</div>
+            <div class="info-row"><span class="info-label">NAMA SUPPLIER</span>: ${invoice.supplier_name}</div>
+            <div class="info-row"><span class="info-label">ALAMAT</span>: ${invoice.supplier_data?.alamat_lengkap || '-'}</div>
+          </div>
+          <div>
+            <div class="info-row"><span class="info-label">TGL. VOUCHER</span>: ${today.toUpperCase()}</div>
+            <div class="info-row"><span class="info-label">TGL. INVOICE</span>: ${new Date(invoice.invoice_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase()}</div>
+            <div class="info-row"><span class="info-label">NO. INVOICE</span>: ${invoice.invoice_number}</div>
+          </div>
+        </div>
+        
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 40px">NO</th>
+              <th>URAIAN</th>
+              <th style="width: 80px" class="text-center">QTY</th>
+              <th style="width: 100px" class="text-right">HARGA</th>
+              <th style="width: 120px" class="text-right">JUMLAH</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${invoice.items?.map((item, idx) => `
+              <tr>
+                <td class="text-center">${idx + 1}</td>
+                <td>${item.name}</td>
+                <td class="text-center">${item.quantity?.toLocaleString('id-ID')} ${item.satuan || 'PCS'}</td>
+                <td class="text-right">Rp ${item.unit_price?.toLocaleString('id-ID')}</td>
+                <td class="text-right">Rp ${((item.quantity || 0) * (item.unit_price || 0)).toLocaleString('id-ID')}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+        
+        <div class="total-section">
+          <div class="total-row"><span>SUBTOTAL</span><span>Rp ${subtotal.toLocaleString('id-ID')}</span></div>
+          ${ppnAmount > 0 ? `<div class="total-row"><span>PPN ${invoice.ppn_percentage || 11}%</span><span>Rp ${ppnAmount.toLocaleString('id-ID')}</span></div>` : ''}
+          <div class="total-row bold"><span>TOTAL INVOICE</span><span>Rp ${totalInvoice.toLocaleString('id-ID')}</span></div>
+          ${pphAmount > 0 ? `<div class="total-row"><span>${invoice.pph_type || 'PPH'} ${invoice.pph_percentage || 0}%</span><span>(Rp ${pphAmount.toLocaleString('id-ID')})</span></div>` : ''}
+          ${adminBank > 0 ? `<div class="total-row"><span>ADMIN BANK</span><span>(Rp ${adminBank.toLocaleString('id-ID')})</span></div>` : ''}
+          <div class="total-row bold" style="border-top: 2px solid #000; padding-top: 5px;"><span>NILAI DIBAYARKAN</span><span>Rp ${nilaiDibayarkan.toLocaleString('id-ID')}</span></div>
+        </div>
+        
+        <div class="terbilang">
+          <strong>TERBILANG:</strong> ${terbilang(Math.round(nilaiDibayarkan)).trim()} RUPIAH
+        </div>
+        
+        <div class="info-row" style="margin-top: 10px;">
+          <span class="info-label">BANK TRANSFER</span>: ${invoice.supplier_data?.nama_bank || '-'}
+        </div>
+        <div class="info-row">
+          <span class="info-label">NO. REKENING</span>: ${invoice.supplier_data?.nomor_rekening || '-'}
+        </div>
+        <div class="info-row">
+          <span class="info-label">A/N</span>: ${invoice.supplier_data?.nama_pemilik_rekening || invoice.supplier_name}
+        </div>
+        
+        <div class="signatures">
+          <div class="signature-box">
+            <p>DIBUAT OLEH</p>
+            <div class="signature-line">AP</div>
+          </div>
+          <div class="signature-box">
+            <p>DIPERIKSA</p>
+            <div class="signature-line">APPROVAL</div>
+          </div>
+          <div class="signature-box">
+            <p>DISETUJUI</p>
+            <div class="signature-line">DIREKTUR</div>
+          </div>
+          <div class="signature-box">
+            <p>PENERIMA</p>
+            <div class="signature-line">SUPPLIER</div>
+          </div>
+        </div>
+      </body>
+      </html>
+    `);
+    printWindow.document.close();
+    printWindow.print();
+  };
+
   const handleDelete = async (reason) => {
     if (!itemToDelete || !deleteType) return;
     
@@ -481,6 +632,19 @@ export default function PaymentRequests() {
                                 >
                                   <Eye className="h-4 w-4" />
                                 </Button>
+                                {/* Print Voucher Pembayaran */}
+                                {['account_payable', 'approval', 'admin'].includes(user?.role) && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="border-purple-400 text-purple-700 hover:bg-purple-50"
+                                    onClick={() => printVoucherPembayaran(invoice)}
+                                    data-testid={`print-voucher-proses-bayar-${invoice.id}`}
+                                    title="Print Voucher Pembayaran"
+                                  >
+                                    <FileText className="h-4 w-4" />
+                                  </Button>
+                                )}
                                 {/* Admin Delete Button */}
                                 {user?.role === 'admin' && (
                                   <Button
@@ -809,6 +973,37 @@ export default function PaymentRequests() {
                     <p className="font-mono font-semibold text-lg">Rp {selectedInvoice.total_amount?.toLocaleString('id-ID')}</p>
                   </div>
                 </div>
+
+                {/* PPh & Admin Bank Info */}
+                {(selectedInvoice.pph_amount > 0 || selectedInvoice.admin_bank > 0) && (
+                  <div className="bg-rose-50 p-4 rounded-lg border border-rose-200">
+                    <p className="text-sm font-semibold text-rose-700 mb-2">Potongan Pembayaran</p>
+                    <div className="grid grid-cols-2 gap-3 text-sm">
+                      {selectedInvoice.pph_type && (
+                        <>
+                          <div>
+                            <p className="text-slate-500">Jenis PPh</p>
+                            <p className="font-semibold">{selectedInvoice.pph_type} ({selectedInvoice.pph_percentage}%)</p>
+                          </div>
+                          <div>
+                            <p className="text-slate-500">Nominal PPh</p>
+                            <p className="font-mono font-semibold text-rose-600">Rp {(selectedInvoice.pph_amount || 0).toLocaleString('id-ID')}</p>
+                          </div>
+                        </>
+                      )}
+                      {selectedInvoice.admin_bank > 0 && (
+                        <div>
+                          <p className="text-slate-500">Admin Bank</p>
+                          <p className="font-mono font-semibold text-blue-600">Rp {(selectedInvoice.admin_bank || 0).toLocaleString('id-ID')}</p>
+                        </div>
+                      )}
+                      <div>
+                        <p className="text-slate-500">Nilai Dibayarkan</p>
+                        <p className="font-mono font-semibold text-emerald-600">Rp {((selectedInvoice.total_amount || 0) - (selectedInvoice.pph_amount || 0) - (selectedInvoice.admin_bank || 0)).toLocaleString('id-ID')}</p>
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 {selectedInvoice.po_number && (
                   <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">

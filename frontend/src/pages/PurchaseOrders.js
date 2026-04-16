@@ -1515,21 +1515,32 @@ export default function PurchaseOrders() {
                               </div>
                             )}
                             {/* Submit to AP - For confirmed POs */}
-                            {['diterima', 'diterima_adj', 'diterima_partial'].includes(po.status) && ['gudang', 'admin'].includes(user?.role) && (
+                            {['diterima', 'diterima_adj', 'diterima_partial'].includes(po.status) && ['gudang', 'admin'].includes(user?.role) && !po.submitted_to_invoice && (
                               <Button
                                 size="sm"
                                 className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs px-2"
-                                onClick={() => {
-                                  setSelectedPO(po);
-                                  const items = (po.items || []).map((item, idx) => ({
-                                    ...item,
-                                    index: idx,
-                                    received: true,
-                                    received_qty: item.quantity
-                                  }));
-                                  setPartialItems(items);
-                                  setTanggalTerima(po.tanggal_terima ? new Date(po.tanggal_terima) : new Date());
-                                  setShowSubmitToAP(true);
+                                onClick={async () => {
+                                  try {
+                                    // Fetch remaining items from API to avoid re-submitting fully invoiced items
+                                    const response = await axios.get(`${API_URL}/purchase-orders/${po.id}/remaining-items`);
+                                    const remainingData = response.data;
+                                    if (remainingData.all_invoiced) {
+                                      toast.info('Semua item pada PO ini sudah disubmit ke invoice');
+                                      return;
+                                    }
+                                    setSelectedPO(po);
+                                    const items = (remainingData.items || []).map((item, idx) => ({
+                                      ...item,
+                                      index: idx,
+                                      received: true,
+                                      received_qty: item.remaining_qty || item.quantity
+                                    }));
+                                    setPartialItems(items);
+                                    setTanggalTerima(po.tanggal_terima ? new Date(po.tanggal_terima) : new Date());
+                                    setShowSubmitToAP(true);
+                                  } catch (error) {
+                                    toast.error('Gagal mengambil data item tersisa');
+                                  }
                                 }}
                                 data-testid={`submit-invoice-${po.id}`}
                                 title="Submit Invoice"

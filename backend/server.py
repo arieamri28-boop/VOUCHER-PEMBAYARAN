@@ -50,7 +50,7 @@ def generate_company_abbreviation(company_name: str) -> str:
     return abbr[:4] if abbr else "XX"  # Max 4 characters
 
 UserRole = Literal["purchasing", "gudang", "account_payable", "internal", "approval", "admin"]
-DocumentStatus = Literal["draft", "submitted", "approved", "rejected", "paid", "cancelled", "diterima", "diterima_adj", "diterima_partial", "reject", "proses_bayar"]
+DocumentStatus = Literal["draft", "submitted", "approved", "rejected", "paid", "cancelled", "diterima", "diterima_adj", "diterima_partial", "reject", "proses_bayar", "bank_process"]
 
 class User(BaseModel):
     model_config = ConfigDict(extra="ignore")
@@ -281,6 +281,8 @@ class InvoiceFull(BaseModel):
     pph_type: Optional[Literal["PPh21", "PPh23", "PPh4(2)"]] = None
     pph_percentage: float = 0
     pph_amount: float = 0
+    # Admin bank field
+    admin_bank: float = 0
     total_amount: float
     status: DocumentStatus = "draft"
     created_by: str
@@ -321,6 +323,7 @@ class InvoiceFullCreate(BaseModel):
     ppn_percentage: float = 0
     pph_type: Optional[Literal["PPh21", "PPh23", "PPh4(2)"]] = None
     pph_percentage: float = 0
+    admin_bank: float = 0
     notes: Optional[str] = None
     invoice_date: Optional[str] = None  # Manual invoice date
 
@@ -337,6 +340,7 @@ class InvoiceFullUpdate(BaseModel):
     ppn_percentage: Optional[float] = None
     pph_type: Optional[Literal["PPh21", "PPh23", "PPh4(2)"]] = None
     pph_percentage: Optional[float] = None
+    admin_bank: Optional[float] = None
     invoice_date: Optional[str] = None  # Manual invoice date
     notes: Optional[str] = None
 
@@ -1552,6 +1556,7 @@ async def create_invoice_full(invoice_data: InvoiceFullCreate, current_user: Use
         pph_type=pph_type,
         pph_percentage=pph_percentage,
         pph_amount=pph_amount,
+        admin_bank=invoice_data.admin_bank or 0,
         total_amount=total_amount,
         created_by=current_user.id,
         created_by_name=current_user.name,
@@ -2576,8 +2581,8 @@ async def process_invoices_to_bank(data: InvoiceToBankRequest, current_user: Use
             "pph_percentage": invoice.get("pph_percentage", 0),
             "pph_amount": invoice.get("pph_amount", 0),
             "bank_type": bank_type,
-            "admin_bank": 0,
-            "nominal_transaksi": invoice.get("total_amount", 0) - invoice.get("pph_amount", 0),
+            "admin_bank": invoice.get("admin_bank", 0),
+            "nominal_transaksi": invoice.get("total_amount", 0) - invoice.get("pph_amount", 0) - invoice.get("admin_bank", 0),
             "status": "selected",
             "selected_at": now.isoformat(),
             "selected_by": current_user.id,
