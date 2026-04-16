@@ -297,6 +297,13 @@ class InvoiceFull(BaseModel):
     submitted_to_payment_at: Optional[str] = None
     submitted_to_payment_by: Optional[str] = None
     submitted_to_payment_by_name: Optional[str] = None
+    # Tukar Faktur fields
+    tukar_faktur: bool = False
+    tukar_faktur_at: Optional[str] = None
+    tukar_faktur_by: Optional[str] = None
+    tukar_faktur_by_name: Optional[str] = None
+    tukar_faktur_catatan: Optional[str] = None
+    bukti_tukar_number: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
@@ -1226,6 +1233,70 @@ async def confirm_purchase_order(po_id: str, confirmation: POConfirmation, curre
         updated_po['updated_at'] = datetime.fromisoformat(updated_po['updated_at'])
     return PurchaseOrder(**updated_po)
 
+@api_router.get("/purchase-orders/{po_id}/remaining-items")
+async def get_remaining_items(po_id: str, current_user: User = Depends(get_current_user)):
+    """Get remaining items from PO that haven't been fully invoiced yet"""
+    po = await db.purchase_orders.find_one({"id": po_id}, {"_id": 0})
+    if not po:
+        raise HTTPException(status_code=404, detail="Purchase order not found")
+    
+    # Get all linked invoices
+    linked_invoices = po.get('linked_invoices', []) or []
+    
+    # Calculate total quantity already invoiced per item
+    total_invoiced_qty = {}
+    if linked_invoices:
+        linked_invoice_docs = await db.invoices_full.find({"id": {"$in": linked_invoices}}, {"_id": 0, "items": 1}).to_list(100)
+        for inv_doc in linked_invoice_docs:
+            for item in inv_doc.get('items', []):
+                item_name = item.get('name', '')
+                total_invoiced_qty[item_name] = total_invoiced_qty.get(item_name, 0) + item.get('quantity', 0)
+    
+    # Get received items info (for partial PO)
+    received_items = po.get('received_items', []) or []
+    received_qty_map = {}
+    for item in received_items:
+        if item.get('received', False):
+            item_name = item.get('name', '')
+            received_qty_map[item_name] = received_qty_map.get(item_name, 0) + item.get('received_qty', item.get('quantity', 0))
+    
+    # Calculate remaining items
+    po_items = po.get('items', [])
+    remaining_items = []
+    
+    for po_item in po_items:
+        item_name = po_item.get('name', '')
+        po_qty = po_item.get('quantity', 0)
+        invoiced_qty = total_invoiced_qty.get(item_name, 0)
+        
+        # For partial PO, use received qty; for full, use PO qty
+        if po.get('status') == 'diterima_partial':
+            received_qty = received_qty_map.get(item_name, 0)
+        else:
+            received_qty = po_qty
+        
+        # Remaining qty is based on what's received but not yet invoiced
+        remaining_qty = received_qty - invoiced_qty
+        
+        if remaining_qty > 0:
+            remaining_items.append({
+                **po_item,
+                'original_qty': po_qty,
+                'received_qty': received_qty,
+                'invoiced_qty': invoiced_qty,
+                'remaining_qty': remaining_qty,
+                'quantity': remaining_qty  # Override quantity for submission
+            })
+    
+    return {
+        "po_id": po_id,
+        "po_number": po.get('po_number'),
+        "status": po.get('status'),
+        "items": remaining_items,
+        "all_invoiced": len(remaining_items) == 0,
+        "linked_invoices_count": len(linked_invoices)
+    }
+
 @api_router.post("/purchase-orders/{po_id}/submit-to-ap")
 async def submit_po_to_ap(po_id: str, submit_data: POPartialSubmit, current_user: User = Depends(get_current_user)):
     """Submit confirmed PO items to Invoice (Submit Invoice)"""
@@ -1503,10 +1574,12 @@ async def get_invoices_full(current_user: User = Depends(get_current_user)):
     if current_user.role == "purchasing":
         query = {"created_by": current_user.id}
     elif current_user.role == "account_payable":
-        # AP: only show submitted invoices, not draft, not moved to payment
+        # AP: show submitted invoices OR those with tukar_faktur (for printing bukti)
         query = {
-            "status": {"$ne": "draft"},
-            "submitted_to_payment": {"$ne": True}
+            "$or": [
+                {"status": "submitted"},
+                {"tukar_faktur": True}  # Include invoices that have been exchanged for printing
+            ]
         }
     elif current_user.role == "gudang":
         # Gudang: show all invoices (read-only for those from other users)
@@ -2444,6 +2517,96 @@ async def select_bank_for_payment(selections: List[BankSelection], current_user:
     
     return {"message": f"Created {len(created_items)} bank process items", "items": created_items}
 
+class InvoiceToBankRequest(BaseModel):
+    invoices: List[dict]  # [{invoice_id, bank_type}]
+
+@api_router.post("/payment-requests/process-to-bank")
+async def process_invoices_to_bank(data: InvoiceToBankRequest, current_user: User = Depends(get_current_user)):
+    """Process invoices from Payment Requests to Bank Process - for approval users"""
+    if current_user.role not in ["admin", "approval"]:
+        raise HTTPException(status_code=403, detail="Only admin/approval users can process bank payments")
+    
+    now = datetime.now(timezone.utc)
+    created_items = []
+    errors = []
+    
+    for item in data.invoices:
+        invoice_id = item.get("invoice_id")
+        bank_type = item.get("bank_type")
+        
+        if not invoice_id or not bank_type:
+            continue
+        
+        # Get invoice
+        invoice = await db.invoices_full.find_one({"id": invoice_id}, {"_id": 0})
+        if not invoice:
+            errors.append(f"Invoice {invoice_id} tidak ditemukan")
+            continue
+        
+        # Check if already in bank process
+        existing = await db.bank_process.find_one({
+            "source_id": invoice_id,
+            "source_type": "invoice"
+        }, {"_id": 0})
+        if existing:
+            errors.append(f"Invoice {invoice.get('invoice_number')} sudah dalam proses bank")
+            continue
+        
+        # Get supplier data
+        supplier = invoice.get("supplier_data", {})
+        
+        bank_item = {
+            "id": str(uuid.uuid4()),
+            "source_id": invoice_id,
+            "source_type": "invoice",
+            "request_number": invoice.get("invoice_number"),
+            "tipe_request": "INVOICE",
+            "company_id": invoice.get("company_id"),
+            "company_name": invoice.get("company_name"),
+            "penerima_nama": invoice.get("supplier_name"),
+            "penerima_rekening": supplier.get("nomor_rekening", ""),
+            "penerima_bank": supplier.get("nama_bank", ""),
+            "penerima_kode_bank": None,
+            "penerima_email": supplier.get("email", ""),
+            "penerima_kota": "MAKASSAR",
+            "nilai_pengajuan": invoice.get("total_amount", 0),
+            "nilai_sebelum_ppn": invoice.get("subtotal", invoice.get("total_amount", 0)),
+            "ppn_amount": invoice.get("ppn_amount", 0),
+            "pph_type": invoice.get("pph_type"),
+            "pph_percentage": invoice.get("pph_percentage", 0),
+            "pph_amount": invoice.get("pph_amount", 0),
+            "bank_type": bank_type,
+            "admin_bank": 0,
+            "nominal_transaksi": invoice.get("total_amount", 0) - invoice.get("pph_amount", 0),
+            "status": "selected",
+            "selected_at": now.isoformat(),
+            "selected_by": current_user.id,
+            "selected_by_name": current_user.name,
+            "created_at": now.isoformat(),
+            "updated_at": now.isoformat()
+        }
+        
+        await db.bank_process.insert_one(bank_item)
+        bank_item.pop('_id', None)
+        created_items.append(bank_item)
+        
+        # Update invoice status
+        await db.invoices_full.update_one(
+            {"id": invoice_id},
+            {"$set": {
+                "bank_selected": bank_type,
+                "status": "bank_process",
+                "updated_at": now.isoformat()
+            }}
+        )
+    
+    return {
+        "success": True,
+        "message": f"{len(created_items)} invoice berhasil ditambahkan ke proses bank",
+        "items": created_items,
+        "errors": errors
+    }
+
 @api_router.get("/bank-process")
 async def get_bank_process_items(bank_type: Optional[str] = None, status: Optional[str] = None, current_user: User = Depends(get_current_user)):
     """Get bank process items - filtered by bank type and status"""
@@ -2528,19 +2691,33 @@ async def remove_bank_selection(item_id: str, current_user: User = Depends(get_c
 # =====================
 
 @api_router.post("/bank-process/export/{bank_type}")
-async def export_bank_process(bank_type: str, current_user: User = Depends(get_current_user)):
-    """Export bank process items to Excel (BRI) or TXT (BSI) and move to upload section"""
+async def export_bank_process(bank_type: str, include_exported: bool = False, current_user: User = Depends(get_current_user)):
+    """Export bank process items to Excel (BRI) or TXT (BSI) and move to upload section
+    
+    Args:
+        bank_type: BSI or BRI
+        include_exported: If True, also include already exported items (for re-export)
+    """
     if current_user.role not in ["admin", "approval"]:
         raise HTTPException(status_code=403, detail="Only admin/approval users can export")
     
     if bank_type not in ["BSI", "BRI"]:
         raise HTTPException(status_code=400, detail="Invalid bank type")
     
-    # Get items to export (status = selected)
-    items = await db.bank_process.find({
-        "bank_type": bank_type,
-        "status": "selected"
-    }, {"_id": 0}).to_list(1000)
+    # Get items to export
+    # If include_exported is True, include both selected and exported items
+    if include_exported:
+        query = {
+            "bank_type": bank_type,
+            "status": {"$in": ["selected", "exported"]}
+        }
+    else:
+        query = {
+            "bank_type": bank_type,
+            "status": "selected"
+        }
+    
+    items = await db.bank_process.find(query, {"_id": 0}).to_list(1000)
     
     if not items:
         raise HTTPException(status_code=404, detail="No items to export")
@@ -2678,16 +2855,29 @@ async def export_bank_process(bank_type: str, current_user: User = Depends(get_c
     
     # Update status of exported items
     item_ids = [item.get("id") for item in items]
-    await db.bank_process.update_many(
-        {"id": {"$in": item_ids}},
-        {"$set": {
-            "status": "exported",
+    
+    # For each item, add to export_history and update status
+    for item in items:
+        export_history = item.get("export_history", []) or []
+        export_history.append({
             "exported_at": now.isoformat(),
             "exported_by": current_user.id,
             "exported_by_name": current_user.name,
-            "updated_at": now.isoformat()
-        }}
-    )
+            "bank_type": bank_type
+        })
+        
+        await db.bank_process.update_one(
+            {"id": item.get("id")},
+            {"$set": {
+                "status": "exported",
+                "exported_at": now.isoformat(),
+                "exported_by": current_user.id,
+                "exported_by_name": current_user.name,
+                "export_history": export_history,
+                "export_count": len(export_history),
+                "updated_at": now.isoformat()
+            }}
+        )
     
     return StreamingResponse(
         output,

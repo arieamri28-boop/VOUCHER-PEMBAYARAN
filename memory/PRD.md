@@ -27,7 +27,7 @@ Aplikasi multi-user billing dan payment dengan fitur Purchase Order (PO) creatio
 - [x] Komponen reusable `DeleteConfirmDialog.js`
 - [x] Dialog konfirmasi dengan detail transaksi dan input alasan
 
-#### Phase 10 - Bug Fixes & Enhancements (NEW - Feb 2026)
+#### Phase 10 - Bug Fixes & Enhancements (Feb 2026)
 **Bug Fixes:**
 - [x] PO Partial: Masih muncul di gudang jika belum semua item di-submit ke invoice
 - [x] Dashboard: Menampilkan status pembayaran (Siap Proses, Diproses Bank, Dibayarkan)
@@ -41,6 +41,17 @@ Aplikasi multi-user billing dan payment dengan fitur Purchase Order (PO) creatio
 - [x] Endpoint GET `/api/invoices-full/{id}/bukti-tukar`
 - [x] **Dashboard Payment Status**: Endpoint `/api/dashboard/payment-status` untuk tracking pembayaran
 - [x] **PPh pada Invoice**: Field PPh 21/23/4(2) dengan persentase untuk menghitung potongan dari subtotal
+
+#### Phase 11 - Additional Fixes (Apr 2026)
+**Bug Fixes:**
+- [x] Print Bukti Tukar Faktur: Tombol hijau "Bukti Tukar" sekarang muncul untuk invoice yang sudah di-tukar
+- [x] User Approval - Proses ke Bank: Tombol BSI/BRI dan "Proses ke Bank" muncul di Invoice Proses Bayar
+- [x] Proses Bank Re-Export: Transaksi yang sudah export bisa di-export lagi dengan history tanggal export
+
+**New Endpoints:**
+- [x] GET `/api/purchase-orders/{po_id}/remaining-items` - Item yang belum di-invoice
+- [x] POST `/api/payment-requests/process-to-bank` - Proses invoice ke bank untuk approval
+- [x] POST `/api/bank-process/export/{bank_type}?include_exported=true` - Re-export dengan parameter
 
 #### Phase 8 - Bank Processing & Data Penerima
 **Menu Data Penerima:**

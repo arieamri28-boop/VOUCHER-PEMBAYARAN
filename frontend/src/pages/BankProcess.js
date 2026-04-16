@@ -81,11 +81,11 @@ export default function BankProcess() {
     }
   };
 
-  const handleExport = async (bankType) => {
+  const handleExport = async (bankType, includeExported = false) => {
     setExporting(true);
     try {
       const response = await axios.post(
-        `${API_URL}/bank-process/export/${bankType}`,
+        `${API_URL}/bank-process/export/${bankType}?include_exported=${includeExported}`,
         {},
         { responseType: 'blob' }
       );
@@ -106,7 +106,7 @@ export default function BankProcess() {
       link.remove();
       window.URL.revokeObjectURL(url);
       
-      toast.success(`Export ${bankType} berhasil! Data dipindahkan ke Upload Bukti.`);
+      toast.success(`Export ${bankType} berhasil!${includeExported ? ' (Termasuk data yang sudah di-export)' : ' Data dipindahkan ke Upload Bukti.'}`);
       fetchData();
     } catch (error) {
       if (error.response?.status === 404) {
@@ -285,15 +285,84 @@ export default function BankProcess() {
       {(data.exported?.items?.length > 0 || data.uploaded?.items?.length > 0) && (
         <Card className="border-l-4 border-l-emerald-500">
           <CardHeader>
-            <CardTitle className="text-lg">
-              Sudah Di-export ({(data.exported?.count || 0) + (data.uploaded?.count || 0)} transaksi)
-            </CardTitle>
-            <p className="text-sm text-slate-500">
-              Data ini sudah dipindahkan ke menu Upload Bukti Transaksi
-            </p>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle className="text-lg">
+                  Sudah Di-export ({(data.exported?.count || 0) + (data.uploaded?.count || 0)} transaksi)
+                </CardTitle>
+                <p className="text-sm text-slate-500">
+                  Data ini sudah dipindahkan ke menu Upload Bukti Transaksi
+                </p>
+              </div>
+              {data.exported?.items?.length > 0 && (
+                <Button
+                  variant="outline"
+                  onClick={() => handleExport(bankType, true)}
+                  disabled={exporting}
+                  className="border-emerald-500 text-emerald-700 hover:bg-emerald-50"
+                  data-testid={`re-export-${bankType.toLowerCase()}`}
+                >
+                  {exporting ? (
+                    <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                  ) : (
+                    <Download className="h-4 w-4 mr-2" />
+                  )}
+                  Re-Export {bankType === 'BSI' ? 'TXT' : 'Excel'}
+                </Button>
+              )}
+            </div>
           </CardHeader>
           <CardContent>
-            {renderItemsTable([...(data.exported?.items || []), ...(data.uploaded?.items || [])], false)}
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="bg-slate-50 text-left">
+                    <th className="px-3 py-2 font-semibold">No. Request</th>
+                    <th className="px-3 py-2 font-semibold">Tipe</th>
+                    <th className="px-3 py-2 font-semibold">Penerima</th>
+                    <th className="px-3 py-2 font-semibold text-right">Nominal Transaksi</th>
+                    <th className="px-3 py-2 font-semibold">Export Terakhir</th>
+                    <th className="px-3 py-2 font-semibold text-center">Jumlah Export</th>
+                    {user?.role === 'admin' && <th className="px-3 py-2 font-semibold">Aksi</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...(data.exported?.items || []), ...(data.uploaded?.items || [])].map((item) => (
+                    <tr key={item.id} className="border-b hover:bg-slate-50">
+                      <td className="px-3 py-2 font-mono text-sm font-semibold">{item.request_number}</td>
+                      <td className="px-3 py-2">
+                        <span className="px-2 py-1 bg-slate-100 rounded text-xs font-semibold">{item.tipe_request}</span>
+                      </td>
+                      <td className="px-3 py-2">{item.penerima_nama}</td>
+                      <td className="px-3 py-2 text-right font-mono font-bold text-emerald-600">
+                        Rp {formatCurrency(item.nominal_transaksi)}
+                      </td>
+                      <td className="px-3 py-2 text-xs text-slate-500">
+                        {item.exported_at && new Date(item.exported_at).toLocaleString('id-ID')}
+                      </td>
+                      <td className="px-3 py-2 text-center">
+                        <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded-full text-xs font-bold">
+                          {item.export_count || 1}x
+                        </span>
+                      </td>
+                      {user?.role === 'admin' && (
+                        <td className="px-3 py-2">
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            onClick={() => openDeleteDialog(item)}
+                            data-testid={`delete-exported-${item.id}`}
+                            title="Hapus"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </CardContent>
         </Card>
       )}

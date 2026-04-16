@@ -173,30 +173,59 @@ export default function PaymentRequests() {
       });
   };
 
-  const handleProcessToBank = async (bankType) => {
-    const selections = getSelectedForBank(bankType);
-    if (selections.length === 0) {
-      toast.error(`Pilih transaksi untuk ${bankType} terlebih dahulu`);
-      return;
-    }
+  const handleProcessToBank = async (bankType = null) => {
+    // If bankType is provided, use the old format (for internal requests)
+    // If not, process all selected invoices (new format)
+    if (bankType) {
+      const selections = getSelectedForBank(bankType);
+      if (selections.length === 0) {
+        toast.error(`Pilih transaksi untuk ${bankType} terlebih dahulu`);
+        return;
+      }
 
-    setProcessingBank(true);
-    try {
-      await axios.post(`${API_URL}/bank-process/select`, selections);
-      toast.success(`${selections.length} transaksi berhasil dikirim ke Proses Bank ${bankType}`);
-      // Clear selections for this bank
-      setBankSelections(prev => {
-        const newSelections = { ...prev };
-        Object.keys(newSelections).forEach(key => {
-          if (newSelections[key] === bankType) delete newSelections[key];
+      setProcessingBank(true);
+      try {
+        await axios.post(`${API_URL}/bank-process/select`, selections);
+        toast.success(`${selections.length} transaksi berhasil dikirim ke Proses Bank ${bankType}`);
+        // Clear selections for this bank
+        setBankSelections(prev => {
+          const newSelections = { ...prev };
+          Object.keys(newSelections).forEach(key => {
+            if (newSelections[key] === bankType) delete newSelections[key];
+          });
+          return newSelections;
         });
-        return newSelections;
-      });
-      fetchData();
-    } catch (error) {
-      toast.error('Gagal memproses ke bank');
-    } finally {
-      setProcessingBank(false);
+        fetchData();
+      } catch (error) {
+        toast.error('Gagal memproses ke bank');
+      } finally {
+        setProcessingBank(false);
+      }
+    } else {
+      // New format: process all selected invoices to bank
+      const selectedInvoices = Object.entries(bankSelections)
+        .filter(([id, bank]) => bank && !id.includes('_')) // invoiceId -> bank
+        .map(([invoiceId, bank]) => ({
+          invoice_id: invoiceId,
+          bank_type: bank
+        }));
+
+      if (selectedInvoices.length === 0) {
+        toast.error('Pilih invoice dan bank terlebih dahulu');
+        return;
+      }
+
+      setProcessingBank(true);
+      try {
+        await axios.post(`${API_URL}/payment-requests/process-to-bank`, { invoices: selectedInvoices });
+        toast.success(`${selectedInvoices.length} invoice berhasil dikirim ke Proses Bank`);
+        setBankSelections({});
+        fetchData();
+      } catch (error) {
+        toast.error(error.response?.data?.detail || 'Gagal memproses ke bank');
+      } finally {
+        setProcessingBank(false);
+      }
     }
   };
 
@@ -345,10 +374,38 @@ export default function PaymentRequests() {
             </CardHeader>
             <CardContent>
               {invoicesProsesBayar.length > 0 ? (
-                <div className="overflow-x-auto">
+                <>
+                  {/* Bank selection buttons for approval users */}
+                  {(user?.role === 'approval' || user?.role === 'admin') && (
+                    <div className="mb-4 p-4 bg-indigo-50 rounded-lg">
+                      <div className="flex items-center justify-between">
+                        <div className="flex gap-4">
+                          <span className="text-sm font-medium text-indigo-700">Pilih Bank untuk Proses:</span>
+                          {Object.keys(bankSelections).filter(k => bankSelections[k]).length > 0 && (
+                            <span className="text-sm text-indigo-600">
+                              ({Object.keys(bankSelections).filter(k => bankSelections[k]).length} dipilih)
+                            </span>
+                          )}
+                        </div>
+                        <Button
+                          size="sm"
+                          className="bg-indigo-600 hover:bg-indigo-700"
+                          onClick={handleProcessToBank}
+                          disabled={processingBank || Object.keys(bankSelections).filter(k => bankSelections[k]).length === 0}
+                          data-testid="process-to-bank-btn"
+                        >
+                          {processingBank ? 'Memproses...' : 'Proses ke Bank'}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                  <div className="overflow-x-auto">
                   <table className="w-full">
                     <thead>
                       <tr className="bg-slate-50 text-left">
+                        {(user?.role === 'approval' || user?.role === 'admin') && (
+                          <th className="px-4 py-3 text-sm font-semibold">Bank</th>
+                        )}
                         <th className="px-4 py-3 text-sm font-semibold">Invoice Number</th>
                         <th className="px-4 py-3 text-sm font-semibold">Tanggal Invoice</th>
                         <th className="px-4 py-3 text-sm font-semibold">Supplier</th>
@@ -366,6 +423,32 @@ export default function PaymentRequests() {
                         const umurBadge = getUmurBadge(umurHari);
                         return (
                           <tr key={invoice.id} className="border-b hover:bg-slate-50" data-testid={`proses-bayar-row-${invoice.id}`}>
+                            {(user?.role === 'approval' || user?.role === 'admin') && (
+                              <td className="px-4 py-3">
+                                <div className="flex gap-2">
+                                  <label className="flex items-center gap-1 cursor-pointer">
+                                    <input
+                                      type="radio"
+                                      name={`bank-${invoice.id}`}
+                                      checked={bankSelections[invoice.id] === 'BSI'}
+                                      onChange={() => setBankSelections({ ...bankSelections, [invoice.id]: 'BSI' })}
+                                      className="w-4 h-4 text-emerald-600"
+                                    />
+                                    <span className="text-xs font-semibold text-emerald-700">BSI</span>
+                                  </label>
+                                  <label className="flex items-center gap-1 cursor-pointer">
+                                    <input
+                                      type="radio"
+                                      name={`bank-${invoice.id}`}
+                                      checked={bankSelections[invoice.id] === 'BRI'}
+                                      onChange={() => setBankSelections({ ...bankSelections, [invoice.id]: 'BRI' })}
+                                      className="w-4 h-4 text-blue-600"
+                                    />
+                                    <span className="text-xs font-semibold text-blue-700">BRI</span>
+                                  </label>
+                                </div>
+                              </td>
+                            )}
                             <td className="px-4 py-3 font-mono text-sm font-semibold">{invoice.invoice_number}</td>
                             <td className="px-4 py-3 text-sm">{new Date(invoice.invoice_date).toLocaleDateString('id-ID')}</td>
                             <td className="px-4 py-3">{invoice.supplier_name}</td>
@@ -418,6 +501,7 @@ export default function PaymentRequests() {
                     </tbody>
                   </table>
                 </div>
+                </>
               ) : (
                 <p className="text-slate-500 text-center py-8">Belum ada invoice yang siap diproses</p>
               )}
