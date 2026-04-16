@@ -58,6 +58,8 @@ Aplikasi multi-user billing dan payment dengan fitur Purchase Order (PO) creatio
 - [x] **PO Partial Item Tracking**: Submit Invoice sekarang menggunakan API remaining-items, item yang sudah fully invoiced tidak muncul lagi
 - [x] **DocumentStatus enum**: Menambahkan 'bank_process' ke DocumentStatus Literal agar invoice dengan status tersebut tidak error 500
 - [x] **Admin Bank hardcoded 0**: Fix backend yang selalu set admin_bank=0 saat membuat bank process item dari invoice
+- [x] **StatusBadge missing bank_process**: Status 'bank_process' sekarang ditampilkan sebagai 'Diproses Bank' (badge ungu), sebelumnya fallback ke 'Draft'
+- [x] **Gudang PO query simplification**: Query PO untuk gudang disederhanakan agar lebih reliable
 
 **New Endpoints:**
 - [x] GET `/api/purchase-orders/{po_id}/remaining-items` - Item yang belum di-invoice
