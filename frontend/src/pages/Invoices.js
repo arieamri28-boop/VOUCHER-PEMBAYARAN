@@ -374,11 +374,11 @@ export default function Invoices() {
         
         <div class="footer">
           <div class="signature">
-            <p>PENYERAH</p>
+            <p>DISERAHKAN</p>
             <div class="signature-line">(${buktiTukarData.supplier_name})</div>
           </div>
           <div class="signature">
-            <p>PENERIMA</p>
+            <p>DITERIMA</p>
             <div class="signature-line">(${buktiTukarData.processed_by || '...........................'})</div>
           </div>
         </div>

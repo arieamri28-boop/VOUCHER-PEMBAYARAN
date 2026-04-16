@@ -390,7 +390,7 @@ export default function PaymentRequests() {
                         <Button
                           size="sm"
                           className="bg-indigo-600 hover:bg-indigo-700"
-                          onClick={handleProcessToBank}
+                          onClick={() => handleProcessToBank()}
                           disabled={processingBank || Object.keys(bankSelections).filter(k => bankSelections[k]).length === 0}
                           data-testid="process-to-bank-btn"
                         >
