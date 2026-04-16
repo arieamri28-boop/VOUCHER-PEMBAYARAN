@@ -1046,14 +1046,8 @@ async def get_purchase_orders(current_user: User = Depends(get_current_user)):
     if current_user.role == "purchasing":
         query = {"created_by": current_user.id}
     elif current_user.role == "gudang":
-        # Gudang: show all except those already fully submitted to invoice
-        # For partial POs: keep showing until all items are invoiced
-        query = {
-            "$or": [
-                {"submitted_to_invoice": {"$ne": True}},
-                {"status": "diterima_partial", "submitted_to_invoice": {"$ne": True}}
-            ]
-        }
+        # Gudang: show submitted POs (for confirmation) and confirmed POs not yet fully invoiced
+        query = {"submitted_to_invoice": {"$ne": True}}
     elif current_user.role == "account_payable":
         # AP: show all POs (read-only)
         query = {}
