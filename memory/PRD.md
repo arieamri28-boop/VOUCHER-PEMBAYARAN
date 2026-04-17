@@ -71,6 +71,14 @@ Aplikasi multi-user billing dan payment dengan fitur Purchase Order (PO) creatio
 - [x] **Print Bukti Tukar Faktur disederhanakan**: Tidak lagi menampilkan tabel items, hanya No. Invoice + Pajak (PPN/PPh) + Total Invoice
 - [x] **Print Voucher Pembayaran sesuai template**: Format baru dengan 3 kolom (Perkiraan, Keterangan, Realisasi), tanpa tabel items barang. 5 tanda tangan (Dibukukan, Dibayar, Diperiksa, Diserahkan, Diterima). Timestamp otomatis.
 
+#### Phase 14 - Revert, Edit Deductions, Bulk Delete, Import Excel (Apr 17, 2026)
+**New Features:**
+- [x] **Kembalikan Berkas (Revert)**: Setiap user bisa mengembalikan berkas ke tahap sebelumnya (proses_bayar→submitted, bank_process→proses_bayar, approved/rejected→proses_bayar)
+- [x] **Edit PPh & Admin Bank (Approval)**: Approval user bisa edit PPh dan Admin Bank pada invoice proses bayar dan internal payment request sebelum proses bank
+- [x] **Admin Hapus Semua**: Tombol "Hapus Semua" per halaman dengan konfirmasi ketik "HAPUS SEMUA" (Invoice, PO, Bank Process, Internal PR)
+- [x] **Admin Import Excel**: Import data dari file Excel/CSV untuk semua collection
+- [x] **Revert Buttons UI**: Tombol undo kuning di setiap halaman untuk mengembalikan status
+
 **New Endpoints:**
 - [x] GET `/api/purchase-orders/{po_id}/remaining-items` - Item yang belum di-invoice
 - [x] POST `/api/payment-requests/process-to-bank` - Proses invoice ke bank untuk approval
