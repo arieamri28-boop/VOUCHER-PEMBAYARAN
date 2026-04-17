@@ -2,8 +2,12 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import Layout from '../components/Layout';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import axios from 'axios';
-import { Users as UsersIcon } from 'lucide-react';
+import { Users as UsersIcon, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL + '/api';
@@ -30,6 +34,9 @@ export default function Users() {
   const { user } = useAuth();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [showAddUser, setShowAddUser] = useState(false);
+  const [addLoading, setAddLoading] = useState(false);
+  const [newUser, setNewUser] = useState({ name: '', email: '', password: '', role: 'purchasing', nomor_rekening: '', nama_bank: '', nomor_wa: '' });
 
   useEffect(() => {
     if (user?.role !== 'admin') {
@@ -50,6 +57,22 @@ export default function Users() {
     }
   };
 
+  const handleAddUser = async (e) => {
+    e.preventDefault();
+    setAddLoading(true);
+    try {
+      await axios.post(`${API_URL}/auth/register`, newUser);
+      toast.success('User berhasil ditambahkan');
+      setShowAddUser(false);
+      setNewUser({ name: '', email: '', password: '', role: 'purchasing', nomor_rekening: '', nama_bank: '', nomor_wa: '' });
+      fetchUsers();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Gagal menambahkan user');
+    } finally {
+      setAddLoading(false);
+    }
+  };
+
   if (user?.role !== 'admin') {
     return (
       <Layout>
@@ -64,7 +87,7 @@ export default function Users() {
     return (
       <Layout>
         <div className="flex items-center justify-center h-96">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-red-600"></div>
         </div>
       </Layout>
     );
@@ -73,9 +96,14 @@ export default function Users() {
   return (
     <Layout>
       <div className="space-y-6" data-testid="users-page">
-        <div className="flex items-center gap-3">
-          <UsersIcon className="h-8 w-8 text-slate-600" />
-          <h1 className="text-3xl font-bold" style={{ fontFamily: 'Manrope, sans-serif' }}>User Management</h1>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <UsersIcon className="h-8 w-8 text-red-600" />
+            <h1 className="text-3xl font-bold" style={{ fontFamily: 'Manrope, sans-serif' }}>User Management</h1>
+          </div>
+          <Button className="bg-red-600 hover:bg-red-700" onClick={() => setShowAddUser(true)} data-testid="add-user-btn">
+            <Plus className="h-4 w-4 mr-2" /> Tambah User
+          </Button>
         </div>
 
         <Card>
@@ -126,9 +154,9 @@ export default function Users() {
           </CardContent>
         </Card>
 
-        <Card className="bg-blue-50 border-blue-200">
+        <Card className="bg-red-50 border-red-200">
           <CardHeader>
-            <CardTitle className="text-blue-900">Role Summary</CardTitle>
+            <CardTitle className="text-red-900">Role Summary</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
@@ -144,6 +172,57 @@ export default function Users() {
             </div>
           </CardContent>
         </Card>
+
+        {/* Add User Dialog */}
+        <Dialog open={showAddUser} onOpenChange={setShowAddUser}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Tambah User Baru</DialogTitle>
+            </DialogHeader>
+            <form onSubmit={handleAddUser} className="space-y-3">
+              <div className="space-y-1">
+                <Label>Nama Lengkap</Label>
+                <Input value={newUser.name} onChange={(e) => setNewUser({...newUser, name: e.target.value})} required data-testid="new-user-name" />
+              </div>
+              <div className="space-y-1">
+                <Label>Email</Label>
+                <Input type="email" value={newUser.email} onChange={(e) => setNewUser({...newUser, email: e.target.value})} required data-testid="new-user-email" />
+              </div>
+              <div className="space-y-1">
+                <Label>Password</Label>
+                <Input type="password" value={newUser.password} onChange={(e) => setNewUser({...newUser, password: e.target.value})} required data-testid="new-user-password" />
+              </div>
+              <div className="space-y-1">
+                <Label>Role</Label>
+                <select className="flex h-10 w-full rounded-md border px-3 py-2 text-sm" value={newUser.role} onChange={(e) => setNewUser({...newUser, role: e.target.value})} data-testid="new-user-role">
+                  <option value="purchasing">Purchasing</option>
+                  <option value="gudang">Gudang</option>
+                  <option value="account_payable">Account Payable</option>
+                  <option value="internal">Internal</option>
+                  <option value="approval">Approval</option>
+                  <option value="admin">Admin</option>
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label>No. Rekening</Label>
+                  <Input value={newUser.nomor_rekening} onChange={(e) => setNewUser({...newUser, nomor_rekening: e.target.value})} placeholder="Opsional" />
+                </div>
+                <div className="space-y-1">
+                  <Label>Nama Bank</Label>
+                  <Input value={newUser.nama_bank} onChange={(e) => setNewUser({...newUser, nama_bank: e.target.value})} placeholder="Opsional" />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <Label>No. WA</Label>
+                <Input value={newUser.nomor_wa} onChange={(e) => setNewUser({...newUser, nomor_wa: e.target.value})} placeholder="Opsional" />
+              </div>
+              <Button type="submit" className="w-full bg-red-600 hover:bg-red-700" disabled={addLoading} data-testid="submit-new-user">
+                {addLoading ? 'Menyimpan...' : 'Tambah User'}
+              </Button>
+            </form>
+          </DialogContent>
+        </Dialog>
       </div>
     </Layout>
   );

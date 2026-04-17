@@ -1,7 +1,8 @@
-# PayFlow - Billing & Payment Management System
+# HISA - Payment Gate System (Hisana Fried Chicken)
 
 ## Original Problem Statement
 Aplikasi multi-user billing dan payment dengan fitur Purchase Order (PO) creation. Modul utama: Supplier, Company, Purchase Orders, Invoices, Payment Requests.
+**Branding**: Tema merah, logo Hisana. Registrasi hanya via Admin.
 
 ## What's Been Implemented
 

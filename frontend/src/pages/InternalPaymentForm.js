@@ -174,7 +174,7 @@ export default function InternalPaymentForm() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl md:text-3xl font-bold text-purple-900" style={{ fontFamily: 'Manrope, sans-serif' }}>
-              PayFlow
+              HISA
             </h1>
             <p className="text-purple-600 text-sm">Internal Payment Request</p>
           </div>

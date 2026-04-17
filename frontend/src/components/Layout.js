@@ -60,7 +60,7 @@ export default function Layout({ children }) {
             >
               {sidebarOpen ? <X size={24} /> : <Menu size={24} />}
             </button>
-            <h1 className="text-2xl font-bold text-blue-600" style={{ fontFamily: 'Manrope, sans-serif' }}>PayFlow</h1>
+            <h1 className="text-2xl font-bold text-red-600" style={{ fontFamily: 'Manrope, sans-serif' }}>HISA</h1>
           </div>
           
           <div className="flex items-center gap-4">
@@ -105,7 +105,7 @@ export default function Layout({ children }) {
                     w-full flex items-center gap-3 px-4 py-3 rounded-md text-left
                     transition-colors duration-150
                     ${isActive 
-                      ? 'bg-blue-50 text-blue-700 font-semibold' 
+                      ? 'bg-red-50 text-red-700 font-semibold' 
                       : 'text-slate-700 hover:bg-slate-100'
                     }
                   `}

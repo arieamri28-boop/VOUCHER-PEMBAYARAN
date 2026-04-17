@@ -558,7 +558,10 @@ async def send_email_notification(to_email: str, subject: str, content: str):
         logging.error(f"Failed to send email: {str(e)}")
 
 @api_router.post("/auth/register", response_model=User)
-async def register(user_data: UserCreate):
+async def register(user_data: UserCreate, current_user: User = Depends(get_current_user)):
+    """Only admin can register new users"""
+    if current_user.role != "admin":
+        raise HTTPException(status_code=403, detail="Hanya admin yang bisa menambahkan user baru")
     existing = await db.users.find_one({"email": user_data.email}, {"_id": 0})
     if existing:
         raise HTTPException(status_code=400, detail="Email already registered")

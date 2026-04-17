@@ -9,31 +9,21 @@ import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
 
 export default function Login() {
-  const [isLogin, setIsLogin] = useState(true);
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
     email: '',
-    password: '',
-    name: '',
-    role: 'purchasing'
+    password: ''
   });
-  const { login, register } = useAuth();
+  const { login } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     try {
-      if (isLogin) {
-        await login(formData.email, formData.password);
-        toast.success('Login berhasil!');
-        navigate('/');
-      } else {
-        await register(formData.email, formData.password, formData.name, formData.role);
-        toast.success('Registrasi berhasil! Silakan login.');
-        setIsLogin(true);
-        setFormData({ email: '', password: '', name: '', role: 'purchasing' });
-      }
+      await login(formData.email, formData.password);
+      toast.success('Login berhasil!');
+      navigate('/');
     } catch (error) {
       toast.error(error.response?.data?.detail || 'Terjadi kesalahan');
     } finally {
@@ -42,38 +32,25 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-slate-100 px-4">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-red-600 to-red-800 px-4">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-blue-600 mb-2" style={{ fontFamily: 'Manrope, sans-serif' }}>PayFlow</h1>
-          <p className="text-slate-600" style={{ fontFamily: 'DM Sans, sans-serif' }}>Payment Management System</p>
+          <img src="/hisana-logo.png" alt="Hisana" className="h-28 mx-auto mb-4 drop-shadow-lg" />
+          <h1 className="text-3xl font-bold text-white mb-1" style={{ fontFamily: 'Manrope, sans-serif' }}>HISA</h1>
+          <p className="text-red-100 text-sm" style={{ fontFamily: 'DM Sans, sans-serif' }}>Payment Gate System</p>
         </div>
         
-        <Card className="shadow-xl border-0">
+        <Card className="shadow-2xl border-0 bg-white/95 backdrop-blur">
           <CardHeader>
-            <CardTitle className="text-2xl" style={{ fontFamily: 'Manrope, sans-serif' }}>
-              {isLogin ? 'Login' : 'Register'}
+            <CardTitle className="text-2xl text-red-700" style={{ fontFamily: 'Manrope, sans-serif' }}>
+              Login
             </CardTitle>
             <CardDescription>
-              {isLogin ? 'Masuk ke akun Anda' : 'Buat akun baru'}
+              Masuk ke akun Anda
             </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
-              {!isLogin && (
-                <div className="space-y-2">
-                  <Label htmlFor="name">Nama Lengkap</Label>
-                  <Input
-                    id="name"
-                    data-testid="register-name-input"
-                    placeholder="John Doe"
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    required
-                  />
-                </div>
-              )}
-              
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
                 <Input
@@ -100,51 +77,25 @@ export default function Login() {
                 />
               </div>
               
-              {!isLogin && (
-                <div className="space-y-2">
-                  <Label htmlFor="role">Role</Label>
-                  <select
-                    id="role"
-                    data-testid="register-role-select"
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    value={formData.role}
-                    onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                  >
-                    <option value="purchasing">Purchasing</option>
-                    <option value="gudang">Gudang (Warehouse)</option>
-                    <option value="account_payable">Account Payable</option>
-                    <option value="internal">Internal</option>
-                    <option value="approval">Approval</option>
-                    <option value="admin">Admin</option>
-                  </select>
-                </div>
-              )}
-              
               <Button
                 data-testid="login-submit-button"
                 type="submit"
-                className="w-full bg-blue-600 hover:bg-blue-700"
+                className="w-full bg-red-600 hover:bg-red-700"
                 disabled={loading}
               >
                 {loading ? (
                   <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading...</>
                 ) : (
-                  isLogin ? 'Login' : 'Register'
+                  'Login'
                 )}
               </Button>
             </form>
-            
-            <div className="mt-4 text-center text-sm">
-              <button
-                type="button"
-                onClick={() => setIsLogin(!isLogin)}
-                className="text-blue-600 hover:underline"
-              >
-                {isLogin ? 'Belum punya akun? Register' : 'Sudah punya akun? Login'}
-              </button>
-            </div>
           </CardContent>
         </Card>
+        
+        <p className="text-center text-red-200 text-xs mt-6">
+          Hubungi Admin untuk pembuatan akun baru
+        </p>
       </div>
     </div>
   );
