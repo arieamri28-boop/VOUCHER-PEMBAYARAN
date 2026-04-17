@@ -426,28 +426,24 @@ export default function Invoices() {
       <head>
         <title>Voucher Pembayaran - ${invoice.invoice_number}</title>
         <style>
-          body { font-family: Arial, sans-serif; padding: 25px 30px; font-size: 10pt; color: #000; }
+          body { font-family: Arial, sans-serif; padding: 25px 30px; font-size: 9pt; color: #000; }
           h1 { text-align: center; font-size: 14pt; font-weight: bold; text-decoration: underline; margin: 0 0 20px 0; }
-          .top-info { display: flex; justify-content: space-between; margin-bottom: 5px; }
-          .top-info-left { }
-          .top-info-right { text-align: right; }
+          .top-info { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 9pt; }
           .top-info span.label { font-weight: bold; }
           .separator { border-top: 3px solid #000; margin: 10px 0; }
-          .mid-info { margin-bottom: 15px; }
+          .mid-info { margin-bottom: 15px; font-size: 9pt; }
           .mid-info-row { display: flex; justify-content: space-between; margin-bottom: 3px; }
           .mid-info-row span.label { font-weight: bold; }
-          table { width: 100%; border-collapse: collapse; margin: 15px 0; }
-          th, td { border: 1px solid #000; padding: 8px 10px; vertical-align: top; }
-          th { font-weight: bold; text-align: center; }
-          .col-perkiraan { width: 18%; }
-          .col-keterangan { width: 55%; }
-          .col-realisasi { width: 27%; text-align: right; }
-          td.realisasi { text-align: right; }
+          table { width: 100%; border-collapse: collapse; margin: 15px 0; font-size: 9pt; }
+          th, td { border: 1px solid #000; padding: 6px 8px; vertical-align: top; text-align: left; }
+          th { font-weight: bold; text-align: left; }
+          .col-keterangan { width: 65%; }
+          .col-realisasi { width: 35%; }
           .sig-container { display: flex; justify-content: space-between; margin-top: 25px; }
           .sig-box { width: 18%; border: 1px solid #000; padding: 8px; text-align: center; min-height: 80px; display: flex; flex-direction: column; justify-content: space-between; }
-          .sig-box .sig-title { font-weight: bold; font-style: italic; font-size: 9pt; }
-          .sig-box .sig-name { font-style: italic; font-size: 9pt; border-top: 1px solid #000; padding-top: 3px; margin-top: auto; }
-          .footer-info { margin-top: 15px; font-size: 8pt; color: #555; }
+          .sig-box .sig-title { font-weight: bold; font-style: italic; font-size: 8pt; }
+          .sig-box .sig-name { font-style: italic; font-size: 8pt; border-top: 1px solid #000; padding-top: 3px; margin-top: auto; }
+          .footer-info { margin-top: 15px; font-size: 7pt; color: #555; }
           @media print { body { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
         </style>
       </head>
@@ -455,12 +451,12 @@ export default function Invoices() {
         <h1>VOUCHER PEMBAYARAN</h1>
         
         <div class="top-info">
-          <div class="top-info-left">
-            <div><span class="label">Jenis Voucher:</span> &nbsp;&nbsp; PEMBAYARAN SUPPLIER</div>
+          <div>
+            <span class="label">Jenis Voucher:</span> &nbsp; PEMBAYARAN SUPPLIER
           </div>
-          <div class="top-info-right">
-            <div><span class="label">No. Voucher:</span> &nbsp; VP-${invoice.invoice_number}</div>
-            <div><span class="label">Tanggal:</span> &nbsp; ${tanggalStr}</div>
+          <div>
+            <span class="label">No. Voucher:</span> &nbsp; -<br>
+            <span class="label">Tanggal:</span> &nbsp; ${tanggalStr}
           </div>
         </div>
         
@@ -471,54 +467,47 @@ export default function Invoices() {
             <div><span class="label">Pembebanan Kepada:</span> ${invoice.company_name || '-'}</div>
             <div><span class="label">Bank-No.Rek:</span> &nbsp; ${bankInfo}</div>
           </div>
-          <div><span class="label">Dibayar Kepada:</span> ${invoice.supplier_name || '-'}</div>
+          <div><strong>Dibayar Kepada:</strong> ${invoice.supplier_name || '-'}</div>
         </div>
         
         <table>
           <thead>
             <tr>
-              <th class="col-perkiraan">Perkiraan (Rp)</th>
               <th class="col-keterangan">Keterangan</th>
               <th class="col-realisasi">Realisasi (Rp)</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td></td>
               <td>
                 <strong>Deskripsi Pembayaran:</strong><br>
                 Invoice ${invoice.invoice_number}${invoice.po_number ? ' (PO: ' + invoice.po_number + ')' : ''}<br><br>
                 <strong>Tujuan Transaksi:</strong><br>
                 Pembayaran supplier ${invoice.supplier_name || ''}
               </td>
-              <td class="realisasi">Rp ${subtotal.toLocaleString('id-ID')}</td>
+              <td>Rp ${subtotal.toLocaleString('id-ID')}</td>
             </tr>
             <tr>
-              <td></td>
-              <td><strong>PPn Masukan:</strong> &nbsp;&nbsp; ${hasPpn ? '[v] Ada PPn (' + (invoice.ppn_percentage || 11) + '%)' : '[ ] Ada PPn'}</td>
-              <td class="realisasi">Rp ${ppnAmount.toLocaleString('id-ID')}</td>
+              <td><strong>PPn Masukan:</strong> &nbsp; ${hasPpn ? '[v] Ada PPn (' + (invoice.ppn_percentage || 11) + '%)' : '[ ] Ada PPn'}</td>
+              <td>Rp ${ppnAmount.toLocaleString('id-ID')}</td>
             </tr>
             <tr>
-              <td></td>
-              <td><strong>Potongan PPh 21/23/4(2):</strong> &nbsp;&nbsp; ${pphLabel}</td>
-              <td class="realisasi">Rp ${pphAmount.toLocaleString('id-ID')}</td>
+              <td><strong>Potongan PPh 21/23/4(2):</strong> &nbsp; ${pphLabel}</td>
+              <td>Rp ${pphAmount.toLocaleString('id-ID')}</td>
             </tr>
             ${adminBank > 0 ? `
             <tr>
-              <td></td>
               <td><strong>Admin Bank</strong></td>
-              <td class="realisasi">Rp ${adminBank.toLocaleString('id-ID')}</td>
+              <td>Rp ${adminBank.toLocaleString('id-ID')}</td>
             </tr>
             ` : ''}
             <tr>
+              <td><strong>Selisih Pembelanjaan</strong></td>
               <td></td>
-              <td style="text-align: center;"><strong>Selisih Pembelanjaan</strong></td>
-              <td class="realisasi"></td>
             </tr>
             <tr>
-              <td></td>
-              <td style="text-align: right;"><strong>Total Tagihan</strong></td>
-              <td class="realisasi"><strong>Rp ${nilaiDibayarkan.toLocaleString('id-ID')}</strong></td>
+              <td><strong>Total Tagihan</strong></td>
+              <td><strong>Rp ${nilaiDibayarkan.toLocaleString('id-ID')}</strong></td>
             </tr>
           </tbody>
         </table>
