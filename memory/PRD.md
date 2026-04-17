@@ -61,6 +61,15 @@ Aplikasi multi-user billing dan payment dengan fitur Purchase Order (PO) creatio
 - [x] **StatusBadge missing bank_process**: Status 'bank_process' sekarang ditampilkan sebagai 'Diproses Bank' (badge ungu), sebelumnya fallback ke 'Draft'
 - [x] **Gudang PO query simplification**: Query PO untuk gudang disederhanakan agar lebih reliable
 
+#### Phase 13 - AP Input PPh/Admin Bank & Bukti Tukar Update (Apr 17, 2026)
+**New Features:**
+- [x] **AP Input PPh & Admin Bank saat Siap Proses**: Dialog baru dengan input PPh 21/23/4(2) dan Admin Bank sebelum memproses ke Payment Request
+- [x] **PPh/Admin Bank propagasi ke Approval**: Nilai yang diinput AP muncul di halaman Approval (Invoice Proses Bayar detail) dan Bank Process
+- [x] **Backend endpoint updated**: PATCH /invoices-full/{id}/submit-to-payment sekarang menerima pph_type, pph_percentage, admin_bank
+
+**Updates:**
+- [x] **Print Bukti Tukar Faktur disederhanakan**: Tidak lagi menampilkan tabel items, hanya No. Invoice + Pajak (PPN/PPh) + Total Invoice
+
 **New Endpoints:**
 - [x] GET `/api/purchase-orders/{po_id}/remaining-items` - Item yang belum di-invoice
 - [x] POST `/api/payment-requests/process-to-bank` - Proses invoice ke bank untuk approval
