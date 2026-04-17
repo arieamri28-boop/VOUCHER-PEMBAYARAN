@@ -69,6 +69,7 @@ Aplikasi multi-user billing dan payment dengan fitur Purchase Order (PO) creatio
 
 **Updates:**
 - [x] **Print Bukti Tukar Faktur disederhanakan**: Tidak lagi menampilkan tabel items, hanya No. Invoice + Pajak (PPN/PPh) + Total Invoice
+- [x] **Print Voucher Pembayaran sesuai template**: Format baru dengan 3 kolom (Perkiraan, Keterangan, Realisasi), tanpa tabel items barang. 5 tanda tangan (Dibukukan, Dibayar, Diperiksa, Diserahkan, Diterima). Timestamp otomatis.
 
 **New Endpoints:**
 - [x] GET `/api/purchase-orders/{po_id}/remaining-items` - Item yang belum di-invoice
