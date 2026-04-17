@@ -60,6 +60,13 @@ export default function Invoices() {
   // Bukti Tukar state
   const [showBuktiTukar, setShowBuktiTukar] = useState(false);
   const [buktiTukarData, setBuktiTukarData] = useState(null);
+  // Siap Proses state (AP input PPh & Admin Bank)
+  const [showSiapProses, setShowSiapProses] = useState(false);
+  const [siapProsesInvoice, setSiapProsesInvoice] = useState(null);
+  const [siapProsesPphType, setSiapProsesPphType] = useState('');
+  const [siapProsesPphPercentage, setSiapProsesPphPercentage] = useState(0);
+  const [siapProsesAdminBank, setSiapProsesAdminBank] = useState(0);
+  const [siapProsesLoading, setSiapProsesLoading] = useState(false);
   
   const today = new Date().toISOString().split('T')[0];
   
@@ -188,14 +195,33 @@ export default function Invoices() {
     }
   };
 
-  // Submit to payment request (Siap Proses)
-  const handleSubmitToPayment = async (invoiceId) => {
+  // Submit to payment request (Siap Proses) - now opens dialog
+  const openSiapProses = (invoice) => {
+    setSiapProsesInvoice(invoice);
+    // Pre-fill with existing values if any
+    setSiapProsesPphType(invoice.pph_type || '');
+    setSiapProsesPphPercentage(invoice.pph_percentage || 0);
+    setSiapProsesAdminBank(invoice.admin_bank || 0);
+    setShowSiapProses(true);
+  };
+
+  const handleSubmitToPayment = async () => {
+    if (!siapProsesInvoice) return;
+    setSiapProsesLoading(true);
     try {
-      await axios.patch(`${API_URL}/invoices-full/${invoiceId}/submit-to-payment`);
+      await axios.patch(`${API_URL}/invoices-full/${siapProsesInvoice.id}/submit-to-payment`, {
+        pph_type: siapProsesPphType || null,
+        pph_percentage: siapProsesPphPercentage || 0,
+        admin_bank: siapProsesAdminBank || 0
+      });
       toast.success('Invoice berhasil dipindahkan ke Payment Request');
-      fetchInvoices(); // Refresh list
+      setShowSiapProses(false);
+      setSiapProsesInvoice(null);
+      fetchInvoices();
     } catch (error) {
       toast.error(error.response?.data?.detail || 'Gagal memproses invoice');
+    } finally {
+      setSiapProsesLoading(false);
     }
   };
 
@@ -274,6 +300,12 @@ export default function Invoices() {
       return;
     }
     
+    const subtotal = buktiTukarData.subtotal || buktiTukarData.total_amount || 0;
+    const ppnAmount = buktiTukarData.ppn_amount || 0;
+    const pphAmount = buktiTukarData.pph_amount || 0;
+    const adminBank = buktiTukarData.admin_bank || 0;
+    const totalAmount = buktiTukarData.total_amount || 0;
+    
     printWindow.document.write(`
       <!DOCTYPE html>
       <html>
@@ -286,13 +318,11 @@ export default function Invoices() {
           .header h2 { margin: 10px 0 0 0; color: #334155; font-size: 14pt; }
           .info-section { margin-bottom: 20px; }
           .info-row { display: flex; margin-bottom: 8px; }
-          .info-label { width: 180px; font-weight: bold; }
+          .info-label { width: 220px; font-weight: bold; }
           .info-value { flex: 1; }
-          table { width: 100%; border-collapse: collapse; margin: 20px 0; }
-          th, td { border: 1px solid #d1d5db; padding: 10px; text-align: left; }
-          th { background: #dcfce7; font-weight: bold; }
-          .text-right { text-align: right; }
-          .total-row { font-weight: bold; background: #f0fdf4; }
+          .total-section { margin: 25px 0; padding: 15px; border: 2px solid #16a34a; border-radius: 6px; background: #f0fdf4; }
+          .total-row { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 11pt; }
+          .total-row.final { font-size: 14pt; font-weight: bold; color: #16a34a; border-top: 2px solid #16a34a; padding-top: 10px; margin-top: 10px; }
           .footer { margin-top: 50px; display: flex; justify-content: space-between; }
           .signature { width: 200px; text-align: center; }
           .signature p { margin-bottom: 60px; font-weight: bold; }
@@ -335,34 +365,13 @@ export default function Invoices() {
           ` : ''}
         </div>
         
-        <table>
-          <thead>
-            <tr>
-              <th>NO</th>
-              <th>ITEM</th>
-              <th>SATUAN</th>
-              <th class="text-right">QTY</th>
-              <th class="text-right">HARGA</th>
-              <th class="text-right">SUBTOTAL</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${buktiTukarData.items?.map((item, idx) => `
-              <tr>
-                <td>${idx + 1}</td>
-                <td>${item.name}</td>
-                <td>${item.satuan || 'PCS'}</td>
-                <td class="text-right">${item.quantity?.toLocaleString('id-ID')}</td>
-                <td class="text-right">Rp ${item.unit_price?.toLocaleString('id-ID')}</td>
-                <td class="text-right">Rp ${((item.quantity || 0) * (item.unit_price || 0)).toLocaleString('id-ID')}</td>
-              </tr>
-            `).join('')}
-            <tr class="total-row">
-              <td colspan="5" class="text-right">TOTAL:</td>
-              <td class="text-right">Rp ${buktiTukarData.total_amount?.toLocaleString('id-ID')}</td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="total-section">
+          <div class="total-row"><span>SUBTOTAL</span><span>Rp ${subtotal.toLocaleString('id-ID')}</span></div>
+          ${ppnAmount > 0 ? `<div class="total-row"><span>PPN ${buktiTukarData.ppn_percentage || 11}%</span><span>Rp ${ppnAmount.toLocaleString('id-ID')}</span></div>` : ''}
+          ${pphAmount > 0 ? `<div class="total-row"><span>${buktiTukarData.pph_type || 'PPH'} ${buktiTukarData.pph_percentage || 0}%</span><span>(Rp ${pphAmount.toLocaleString('id-ID')})</span></div>` : ''}
+          ${adminBank > 0 ? `<div class="total-row"><span>ADMIN BANK</span><span>(Rp ${adminBank.toLocaleString('id-ID')})</span></div>` : ''}
+          <div class="total-row final"><span>TOTAL INVOICE</span><span>Rp ${totalAmount.toLocaleString('id-ID')}</span></div>
+        </div>
         
         ${buktiTukarData.catatan ? `
         <div class="info-section">
@@ -1498,9 +1507,9 @@ export default function Invoices() {
                                 <Button
                                   size="sm"
                                   className="bg-emerald-600 hover:bg-emerald-700 text-white"
-                                  onClick={() => handleSubmitToPayment(invoice.id)}
+                                  onClick={() => openSiapProses(invoice)}
                                   data-testid={`siap-proses-${invoice.id}`}
-                                  title="Siap Proses - Pindahkan ke Payment Request"
+                                  title="Siap Proses - Input PPh & Admin Bank"
                                 >
                                   <CheckCircle className="h-4 w-4 mr-1" />
                                   <span className="text-xs">Siap Proses</span>
@@ -1799,6 +1808,144 @@ export default function Invoices() {
                     <p className="text-sm">{buktiTukarData.catatan}</p>
                   </div>
                 )}
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
+
+        {/* Siap Proses Dialog - AP input PPh & Admin Bank */}
+        <Dialog open={showSiapProses} onOpenChange={setShowSiapProses}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Siap Proses - Input Potongan</DialogTitle>
+              <p className="text-sm text-slate-600">Masukkan PPh dan Admin Bank sebelum memproses ke Payment Request</p>
+            </DialogHeader>
+            {siapProsesInvoice && (
+              <div className="space-y-4">
+                <div className="bg-emerald-50 p-4 rounded-lg border border-emerald-200">
+                  <div className="grid grid-cols-2 gap-3 text-sm">
+                    <div>
+                      <p className="text-slate-500">No. Invoice</p>
+                      <p className="font-mono font-semibold">{siapProsesInvoice.invoice_number}</p>
+                    </div>
+                    <div>
+                      <p className="text-slate-500">Supplier</p>
+                      <p className="font-semibold">{siapProsesInvoice.supplier_name}</p>
+                    </div>
+                    <div>
+                      <p className="text-slate-500">Total Invoice</p>
+                      <p className="font-mono font-semibold text-lg">Rp {siapProsesInvoice.total_amount?.toLocaleString('id-ID')}</p>
+                    </div>
+                    <div>
+                      <p className="text-slate-500">Subtotal (sebelum PPN)</p>
+                      <p className="font-mono font-semibold">Rp {(siapProsesInvoice.subtotal || siapProsesInvoice.total_amount)?.toLocaleString('id-ID')}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* PPh Section */}
+                <div className="space-y-2 border rounded-lg p-4 bg-rose-50">
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      id="siap-proses-has-pph"
+                      checked={siapProsesPphType !== '' && siapProsesPphType !== null}
+                      onCheckedChange={(checked) => {
+                        setSiapProsesPphType(checked ? 'PPh23' : '');
+                        setSiapProsesPphPercentage(checked ? 2 : 0);
+                      }}
+                    />
+                    <Label htmlFor="siap-proses-has-pph" className="cursor-pointer text-rose-700 font-medium">Potongan PPh</Label>
+                  </div>
+                  {siapProsesPphType && (
+                    <div className="space-y-3 pl-6">
+                      <div className="space-y-2">
+                        <Label>Jenis PPh</Label>
+                        <Select
+                          value={siapProsesPphType}
+                          onValueChange={(value) => {
+                            let defaultPct = 0;
+                            if (value === 'PPh21') defaultPct = 5;
+                            else if (value === 'PPh23') defaultPct = 2;
+                            else if (value === 'PPh4(2)') defaultPct = 10;
+                            setSiapProsesPphType(value);
+                            setSiapProsesPphPercentage(defaultPct);
+                          }}
+                        >
+                          <SelectTrigger className="w-48" data-testid="siap-proses-pph-type">
+                            <SelectValue placeholder="Pilih jenis PPh" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="PPh21">PPh 21</SelectItem>
+                            <SelectItem value="PPh23">PPh 23</SelectItem>
+                            <SelectItem value="PPh4(2)">PPh 4 ayat 2</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Persentase PPh (%)</Label>
+                        <Input
+                          type="number"
+                          value={siapProsesPphPercentage}
+                          onChange={(e) => setSiapProsesPphPercentage(parseFloat(e.target.value) || 0)}
+                          min="0" max="100" step="0.1"
+                          className="w-32"
+                          data-testid="siap-proses-pph-pct"
+                        />
+                        <p className="text-xs text-rose-600">PPh = {siapProsesPphPercentage}% x Rp {(siapProsesInvoice.subtotal || siapProsesInvoice.total_amount)?.toLocaleString('id-ID')} = <strong>Rp {(((siapProsesInvoice.subtotal || siapProsesInvoice.total_amount) * siapProsesPphPercentage / 100) || 0).toLocaleString('id-ID')}</strong></p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Admin Bank Section */}
+                <div className="space-y-2 border rounded-lg p-4 bg-blue-50">
+                  <Label className="text-blue-700 font-medium">Admin Bank (Rp)</Label>
+                  <Input
+                    type="number"
+                    value={siapProsesAdminBank}
+                    onChange={(e) => setSiapProsesAdminBank(parseFloat(e.target.value) || 0)}
+                    min="0" step="1000"
+                    className="w-48"
+                    placeholder="0"
+                    data-testid="siap-proses-admin-bank"
+                  />
+                  <p className="text-xs text-blue-600">Biaya admin bank yang dipotong dari pembayaran</p>
+                </div>
+
+                {/* Summary */}
+                {(siapProsesPphType || siapProsesAdminBank > 0) && (
+                  <div className="bg-slate-50 border p-3 rounded-lg space-y-1 text-sm">
+                    <div className="flex justify-between">
+                      <span>Total Invoice</span>
+                      <span className="font-mono">Rp {siapProsesInvoice.total_amount?.toLocaleString('id-ID')}</span>
+                    </div>
+                    {siapProsesPphType && siapProsesPphPercentage > 0 && (
+                      <div className="flex justify-between text-rose-600">
+                        <span>{siapProsesPphType} ({siapProsesPphPercentage}%)</span>
+                        <span className="font-mono">- Rp {(((siapProsesInvoice.subtotal || siapProsesInvoice.total_amount) * siapProsesPphPercentage / 100) || 0).toLocaleString('id-ID')}</span>
+                      </div>
+                    )}
+                    {siapProsesAdminBank > 0 && (
+                      <div className="flex justify-between text-blue-600">
+                        <span>Admin Bank</span>
+                        <span className="font-mono">- Rp {siapProsesAdminBank.toLocaleString('id-ID')}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between font-bold border-t pt-1">
+                      <span>Nilai Dibayarkan</span>
+                      <span className="font-mono text-emerald-600">Rp {(siapProsesInvoice.total_amount - (((siapProsesInvoice.subtotal || siapProsesInvoice.total_amount) * (siapProsesPphPercentage || 0) / 100) || 0) - (siapProsesAdminBank || 0)).toLocaleString('id-ID')}</span>
+                    </div>
+                  </div>
+                )}
+
+                <Button
+                  onClick={handleSubmitToPayment}
+                  className="w-full bg-emerald-600 hover:bg-emerald-700"
+                  disabled={siapProsesLoading}
+                  data-testid="confirm-siap-proses-btn"
+                >
+                  {siapProsesLoading ? 'Memproses...' : 'Proses ke Payment Request'}
+                </Button>
               </div>
             )}
           </DialogContent>

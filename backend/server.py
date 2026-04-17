@@ -1905,9 +1905,14 @@ async def get_ap_dashboard(current_user: User = Depends(get_current_user)):
         }
     }
 
+class SubmitToPaymentRequest(BaseModel):
+    pph_type: Optional[Literal["PPh21", "PPh23", "PPh4(2)"]] = None
+    pph_percentage: Optional[float] = 0
+    admin_bank: Optional[float] = 0
+
 @api_router.patch("/invoices-full/{invoice_id}/submit-to-payment")
-async def submit_invoice_to_payment(invoice_id: str, current_user: User = Depends(get_current_user)):
-    """Move invoice to payment request (Siap Proses -> Proses Bayar)"""
+async def submit_invoice_to_payment(invoice_id: str, data: SubmitToPaymentRequest = SubmitToPaymentRequest(), current_user: User = Depends(get_current_user)):
+    """Move invoice to payment request (Siap Proses -> Proses Bayar) with optional PPh & Admin Bank"""
     if current_user.role not in ["account_payable", "admin"]:
         raise HTTPException(status_code=403, detail="Only AP/admin users can submit to payment")
     
@@ -1922,12 +1927,27 @@ async def submit_invoice_to_payment(invoice_id: str, current_user: User = Depend
         raise HTTPException(status_code=400, detail="Invoice already submitted to payment")
     
     now = datetime.now(timezone.utc)
+    
+    # Calculate PPh amount if provided
+    subtotal = invoice.get('subtotal', invoice.get('total_amount', 0))
+    pph_amount = 0
+    pph_type = data.pph_type
+    pph_percentage = data.pph_percentage or 0
+    if pph_type and pph_percentage > 0:
+        pph_amount = subtotal * (pph_percentage / 100)
+    
+    admin_bank = data.admin_bank or 0
+    
     update_data = {
         "status": "proses_bayar",
         "submitted_to_payment": True,
         "submitted_to_payment_at": now.isoformat(),
         "submitted_to_payment_by": current_user.id,
         "submitted_to_payment_by_name": current_user.name,
+        "pph_type": pph_type,
+        "pph_percentage": pph_percentage,
+        "pph_amount": pph_amount,
+        "admin_bank": admin_bank,
         "updated_at": now.isoformat()
     }
     
@@ -1938,6 +1958,9 @@ async def submit_invoice_to_payment(invoice_id: str, current_user: User = Depend
         "invoice_id": invoice_id,
         "invoice_number": invoice.get('invoice_number'),
         "status": "proses_bayar",
+        "pph_type": pph_type,
+        "pph_amount": pph_amount,
+        "admin_bank": admin_bank,
         "submitted_at": now.isoformat()
     }
 
