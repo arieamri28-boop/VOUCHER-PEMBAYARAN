@@ -4,6 +4,7 @@ import Layout from '../components/Layout';
 import StatusBadge from '../components/StatusBadge';
 import WorkflowStepper from '../components/WorkflowStepper';
 import { DeleteConfirmDialog } from '../components/DeleteConfirmDialog';
+import { AdminBulkActions } from '../components/AdminBulkActions';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -11,7 +12,7 @@ import { Label } from '../components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
 import { Checkbox } from '../components/ui/checkbox';
 import axios from 'axios';
-import { Plus, Eye, CheckCircle, XCircle, RefreshCw, CreditCard, FileText, Building2, Send, Trash2 } from 'lucide-react';
+import { Plus, Eye, CheckCircle, XCircle, RefreshCw, CreditCard, FileText, Building2, Send, Trash2, Undo2, Edit } from 'lucide-react';
 import { toast } from 'sonner';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL + '/api';
@@ -42,6 +43,13 @@ export default function PaymentRequests() {
   const [itemToDelete, setItemToDelete] = useState(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteType, setDeleteType] = useState(''); // internal_payment_request, invoice_full
+  // Edit Deductions state (Approval)
+  const [showEditDeductions, setShowEditDeductions] = useState(false);
+  const [editDeductionsTarget, setEditDeductionsTarget] = useState(null); // {type: 'invoice'|'internal', data: {...}}
+  const [editPphType, setEditPphType] = useState('');
+  const [editPphPercentage, setEditPphPercentage] = useState(0);
+  const [editAdminBank, setEditAdminBank] = useState(0);
+  const [editLoading, setEditLoading] = useState(false);
   const [formData, setFormData] = useState({
     request_type: 'invoice',
     invoice_id: '',
@@ -283,6 +291,61 @@ export default function PaymentRequests() {
     }
   };
 
+  // Revert invoice to previous status
+  const handleRevertInvoice = async (invoiceId) => {
+    try {
+      const res = await axios.patch(`${API_URL}/invoices-full/${invoiceId}/revert`, { reason: '' });
+      toast.success(res.data.message);
+      fetchData();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Gagal mengembalikan invoice');
+    }
+  };
+
+  // Revert internal payment request
+  const handleRevertInternal = async (requestId) => {
+    try {
+      const res = await axios.patch(`${API_URL}/internal/payment-requests/${requestId}/revert`, { reason: '' });
+      toast.success(res.data.message);
+      fetchData();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Gagal mengembalikan request');
+    }
+  };
+
+  // Open edit deductions dialog
+  const openEditDeductions = (type, data) => {
+    setEditDeductionsTarget({ type, data });
+    setEditPphType(data.pph_type || '');
+    setEditPphPercentage(data.pph_percentage || 0);
+    setEditAdminBank(data.admin_bank || 0);
+    setShowEditDeductions(true);
+  };
+
+  // Save edited deductions
+  const handleSaveDeductions = async () => {
+    if (!editDeductionsTarget) return;
+    setEditLoading(true);
+    try {
+      const endpoint = editDeductionsTarget.type === 'invoice'
+        ? `${API_URL}/invoices-full/${editDeductionsTarget.data.id}/edit-deductions`
+        : `${API_URL}/internal/payment-requests/${editDeductionsTarget.data.id}/edit-deductions`;
+      
+      await axios.patch(endpoint, {
+        pph_type: editPphType || null,
+        pph_percentage: editPphPercentage || 0,
+        admin_bank: editAdminBank || 0
+      });
+      toast.success('PPh dan Admin Bank berhasil diperbarui');
+      setShowEditDeductions(false);
+      fetchData();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Gagal memperbarui');
+    } finally {
+      setEditLoading(false);
+    }
+  };
+
   // Calculate invoice age (umur hutang) in days
   const getUmurHutang = (invoiceDate) => {
     if (!invoiceDate) return 0;
@@ -520,6 +583,32 @@ export default function PaymentRequests() {
                                     <FileText className="h-4 w-4" />
                                   </Button>
                                 )}
+                                {/* Edit PPh/Admin Bank - Approval only */}
+                                {['approval', 'admin'].includes(user?.role) && invoice.status === 'proses_bayar' && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="border-blue-400 text-blue-700 hover:bg-blue-50"
+                                    onClick={() => openEditDeductions('invoice', invoice)}
+                                    data-testid={`edit-deductions-${invoice.id}`}
+                                    title="Edit PPh & Admin Bank"
+                                  >
+                                    <Edit className="h-4 w-4" />
+                                  </Button>
+                                )}
+                                {/* Revert to previous status */}
+                                {['approval', 'admin'].includes(user?.role) && ['proses_bayar', 'bank_process'].includes(invoice.status) && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="border-amber-400 text-amber-700 hover:bg-amber-50"
+                                    onClick={() => handleRevertInvoice(invoice.id)}
+                                    data-testid={`revert-invoice-${invoice.id}`}
+                                    title="Kembalikan ke tahap sebelumnya"
+                                  >
+                                    <Undo2 className="h-4 w-4" />
+                                  </Button>
+                                )}
                                 {/* Admin Delete Button */}
                                 {user?.role === 'admin' && (
                                   <Button
@@ -675,6 +764,9 @@ export default function PaymentRequests() {
                     <Building2 className="h-4 w-4 mr-1" />
                     Proses BRI ({getSelectedForBank('BRI').length})
                   </Button>
+                  {user?.role === 'admin' && (
+                    <AdminBulkActions collectionType="internal_payment_requests" collectionLabel="Internal Payment Request" onRefresh={fetchData} />
+                  )}
                 </div>
               </div>
             </CardHeader>
@@ -785,6 +877,32 @@ export default function PaymentRequests() {
                                     <XCircle className="h-4 w-4" />
                                   </Button>
                                 </>
+                              )}
+                              {/* Edit PPh/Admin Bank for internal requests */}
+                              {['approval', 'admin'].includes(user?.role) && request.status === 'proses_bayar' && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="border-blue-400 text-blue-700 hover:bg-blue-50"
+                                  onClick={() => openEditDeductions('internal', request)}
+                                  data-testid={`edit-deductions-internal-${request.id}`}
+                                  title="Edit PPh & Admin Bank"
+                                >
+                                  <Edit className="h-4 w-4" />
+                                </Button>
+                              )}
+                              {/* Revert internal request */}
+                              {['approval', 'admin'].includes(user?.role) && ['approved', 'rejected'].includes(request.status) && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="border-amber-400 text-amber-700 hover:bg-amber-50"
+                                  onClick={() => handleRevertInternal(request.id)}
+                                  data-testid={`revert-internal-${request.id}`}
+                                  title="Kembalikan ke Proses Bayar"
+                                >
+                                  <Undo2 className="h-4 w-4" />
+                                </Button>
                               )}
                               {/* Admin Delete Button */}
                               {user?.role === 'admin' && (
@@ -1183,6 +1301,56 @@ export default function PaymentRequests() {
           itemName={itemToDelete ? `${itemToDelete.request_number || itemToDelete.invoice_number} - Rp ${(itemToDelete.nilai_pengajuan || itemToDelete.total_amount || 0).toLocaleString('id-ID')}` : ''}
           loading={deleteLoading}
         />
+
+        {/* Edit Deductions Dialog */}
+        <Dialog open={showEditDeductions} onOpenChange={setShowEditDeductions}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Edit PPh & Admin Bank</DialogTitle>
+            </DialogHeader>
+            {editDeductionsTarget && (
+              <div className="space-y-4">
+                <div className="bg-slate-50 p-3 rounded-lg text-sm">
+                  <p className="font-semibold">{editDeductionsTarget.data.invoice_number || editDeductionsTarget.data.request_number}</p>
+                  <p className="text-slate-500">Total: Rp {(editDeductionsTarget.data.total_amount || editDeductionsTarget.data.amount || 0).toLocaleString('id-ID')}</p>
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-rose-700 font-medium">Jenis PPh</Label>
+                  <select
+                    className="flex h-9 w-full rounded-md border px-3 py-1 text-sm"
+                    value={editPphType}
+                    onChange={(e) => {
+                      setEditPphType(e.target.value);
+                      if (e.target.value === 'PPh21') setEditPphPercentage(5);
+                      else if (e.target.value === 'PPh23') setEditPphPercentage(2);
+                      else if (e.target.value === 'PPh4(2)') setEditPphPercentage(10);
+                      else setEditPphPercentage(0);
+                    }}
+                    data-testid="edit-pph-type"
+                  >
+                    <option value="">Tanpa PPh</option>
+                    <option value="PPh21">PPh 21</option>
+                    <option value="PPh23">PPh 23</option>
+                    <option value="PPh4(2)">PPh 4 ayat 2</option>
+                  </select>
+                </div>
+                {editPphType && (
+                  <div className="space-y-2">
+                    <Label>Persentase PPh (%)</Label>
+                    <Input type="number" value={editPphPercentage} onChange={(e) => setEditPphPercentage(parseFloat(e.target.value) || 0)} min="0" max="100" step="0.1" className="w-32" data-testid="edit-pph-pct" />
+                  </div>
+                )}
+                <div className="space-y-2">
+                  <Label className="text-blue-700 font-medium">Admin Bank (Rp)</Label>
+                  <Input type="number" value={editAdminBank} onChange={(e) => setEditAdminBank(parseFloat(e.target.value) || 0)} min="0" step="1000" className="w-48" data-testid="edit-admin-bank" />
+                </div>
+                <Button onClick={handleSaveDeductions} className="w-full bg-blue-600 hover:bg-blue-700" disabled={editLoading} data-testid="save-deductions-btn">
+                  {editLoading ? 'Menyimpan...' : 'Simpan Perubahan'}
+                </Button>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
     </Layout>
   );

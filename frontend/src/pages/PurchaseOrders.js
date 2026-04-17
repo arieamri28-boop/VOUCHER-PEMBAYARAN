@@ -4,6 +4,7 @@ import Layout from '../components/Layout';
 import StatusBadge from '../components/StatusBadge';
 import WorkflowStepper from '../components/WorkflowStepper';
 import { DeleteConfirmDialog } from '../components/DeleteConfirmDialog';
+import { AdminBulkActions } from '../components/AdminBulkActions';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -14,7 +15,7 @@ import { Checkbox } from '../components/ui/checkbox';
 import { Calendar } from '../components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';
 import axios from 'axios';
-import { Plus, Eye, Send, Trash2, Calendar as CalendarIcon, RefreshCw, Pencil, Printer, ArrowUpDown, ArrowUp, ArrowDown, Package, FileText, PackageCheck } from 'lucide-react';
+import { Plus, Eye, Send, Trash2, Calendar as CalendarIcon, RefreshCw, Pencil, Printer, ArrowUpDown, ArrowUp, ArrowDown, Package, FileText, PackageCheck, Undo2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { id } from 'date-fns/locale';
@@ -1372,8 +1373,11 @@ export default function PurchaseOrders() {
         </div>
 
         <Card>
-          <CardHeader>
+          <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle>Daftar Purchase Orders</CardTitle>
+            {user?.role === 'admin' && (
+              <AdminBulkActions collectionType="purchase_orders" collectionLabel="Purchase Order" onRefresh={fetchPOs} />
+            )}
           </CardHeader>
           <CardContent>
             {pos.length > 0 ? (

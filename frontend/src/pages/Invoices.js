@@ -4,6 +4,7 @@ import Layout from '../components/Layout';
 import StatusBadge from '../components/StatusBadge';
 import WorkflowStepper from '../components/WorkflowStepper';
 import { DeleteConfirmDialog } from '../components/DeleteConfirmDialog';
+import { AdminBulkActions } from '../components/AdminBulkActions';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -14,7 +15,7 @@ import { Checkbox } from '../components/ui/checkbox';
 import { Calendar } from '../components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';
 import axios from 'axios';
-import { Plus, Eye, Send, Trash2, Calendar as CalendarIcon, RefreshCw, Pencil, Printer, ArrowUpDown, ArrowUp, ArrowDown, CheckCircle, FileText } from 'lucide-react';
+import { Plus, Eye, Send, Trash2, Calendar as CalendarIcon, RefreshCw, Pencil, Printer, ArrowUpDown, ArrowUp, ArrowDown, CheckCircle, FileText, Undo2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { id } from 'date-fns/locale';
@@ -192,6 +193,17 @@ export default function Invoices() {
       return { label: `${days} hari`, color: 'bg-amber-100 text-amber-700', status: 'PEMANTAUAN' };
     } else {
       return { label: `${days} hari`, color: 'bg-red-100 text-red-700 font-bold', status: 'LEWAT BATAS' };
+    }
+  };
+
+  // Revert invoice to previous status
+  const handleRevertInvoice = async (invoiceId) => {
+    try {
+      const res = await axios.patch(`${API_URL}/invoices-full/${invoiceId}/revert`, { reason: '' });
+      toast.success(res.data.message);
+      fetchInvoices();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Gagal mengembalikan invoice');
     }
   };
 
@@ -1365,8 +1377,11 @@ export default function Invoices() {
         </div>
 
         <Card>
-          <CardHeader>
+          <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle>Daftar Invoices</CardTitle>
+            {user?.role === 'admin' && (
+              <AdminBulkActions collectionType="invoices_full" collectionLabel="Invoice" onRefresh={fetchInvoices} />
+            )}
           </CardHeader>
           <CardContent>
             {invoices.length > 0 ? (
@@ -1532,6 +1547,19 @@ export default function Invoices() {
                               >
                                 <Printer className="h-4 w-4 mr-1" />
                                 <span className="text-xs">Bukti Tukar</span>
+                              </Button>
+                            )}
+                            {/* Revert button for proses_bayar invoices */}
+                            {['account_payable', 'approval', 'admin'].includes(user?.role) && ['proses_bayar'].includes(invoice.status) && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="border-amber-400 text-amber-700 hover:bg-amber-50"
+                                onClick={() => handleRevertInvoice(invoice.id)}
+                                data-testid={`revert-invoice-${invoice.id}`}
+                                title="Kembalikan ke Submitted"
+                              >
+                                <Undo2 className="h-4 w-4" />
                               </Button>
                             )}
                             {/* Admin Delete Button */}

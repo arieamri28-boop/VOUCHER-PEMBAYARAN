@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, status, BackgroundTasks
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, status, BackgroundTasks, UploadFile, File
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.responses import StreamingResponse
 from dotenv import load_dotenv
@@ -3099,6 +3099,254 @@ async def get_deletion_log_detail(log_id: str, current_user: User = Depends(get_
         log['deleted_at'] = datetime.fromisoformat(log['deleted_at'])
     
     return log
+
+# ============ REVERT / RETURN DOCUMENT ENDPOINTS ============
+
+class RevertRequest(BaseModel):
+    reason: Optional[str] = ""
+
+@api_router.patch("/invoices-full/{invoice_id}/revert")
+async def revert_invoice(invoice_id: str, data: RevertRequest = RevertRequest(), current_user: User = Depends(get_current_user)):
+    """Revert invoice to previous status"""
+    invoice = await db.invoices_full.find_one({"id": invoice_id}, {"_id": 0})
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    
+    current_status = invoice.get("status")
+    now = datetime.now(timezone.utc)
+    
+    # Define revert mapping
+    revert_map = {
+        "proses_bayar": {"new_status": "submitted", "clear": ["submitted_to_payment", "submitted_to_payment_at", "submitted_to_payment_by", "submitted_to_payment_by_name", "pph_type", "pph_percentage", "pph_amount", "admin_bank"]},
+        "bank_process": {"new_status": "proses_bayar", "clear": []},
+    }
+    
+    if current_status not in revert_map:
+        raise HTTPException(status_code=400, detail=f"Status '{current_status}' tidak bisa dikembalikan")
+    
+    revert_info = revert_map[current_status]
+    update = {"$set": {"status": revert_info["new_status"], "updated_at": now.isoformat()}}
+    if revert_info["clear"]:
+        update["$unset"] = {k: "" for k in revert_info["clear"]}
+    
+    await db.invoices_full.update_one({"id": invoice_id}, update)
+    
+    return {"message": f"Invoice dikembalikan ke status '{revert_info['new_status']}'", "new_status": revert_info["new_status"]}
+
+@api_router.patch("/purchase-orders/{po_id}/revert-submit")
+async def revert_po_submit(po_id: str, data: RevertRequest = RevertRequest(), current_user: User = Depends(get_current_user)):
+    """Revert PO from submitted_to_invoice back to diterima so gudang can re-submit"""
+    po = await db.purchase_orders.find_one({"id": po_id}, {"_id": 0})
+    if not po:
+        raise HTTPException(status_code=404, detail="PO not found")
+    
+    if not po.get("submitted_to_invoice"):
+        raise HTTPException(status_code=400, detail="PO belum di-submit ke invoice")
+    
+    now = datetime.now(timezone.utc)
+    await db.purchase_orders.update_one({"id": po_id}, {"$set": {"submitted_to_invoice": False, "updated_at": now.isoformat()}})
+    
+    return {"message": "PO dikembalikan - dapat di-submit ulang ke invoice"}
+
+@api_router.patch("/internal/payment-requests/{request_id}/revert")
+async def revert_internal_payment(request_id: str, data: RevertRequest = RevertRequest(), current_user: User = Depends(get_current_user)):
+    """Revert internal payment request status"""
+    request = await db.internal_payment_requests.find_one({"id": request_id}, {"_id": 0})
+    if not request:
+        raise HTTPException(status_code=404, detail="Request not found")
+    
+    current_status = request.get("status")
+    revert_map = {
+        "approved": "proses_bayar",
+        "rejected": "proses_bayar",
+    }
+    
+    if current_status not in revert_map:
+        raise HTTPException(status_code=400, detail=f"Status '{current_status}' tidak bisa dikembalikan")
+    
+    now = datetime.now(timezone.utc)
+    await db.internal_payment_requests.update_one(
+        {"id": request_id},
+        {"$set": {"status": revert_map[current_status], "updated_at": now.isoformat()},
+         "$unset": {"approved_by": "", "approved_by_name": "", "approved_at": "", "rejection_reason": ""}}
+    )
+    
+    return {"message": f"Request dikembalikan ke status 'proses_bayar'", "new_status": "proses_bayar"}
+
+# ============ APPROVAL EDIT PPH/ADMIN BANK ENDPOINT ============
+
+class EditDeductionsRequest(BaseModel):
+    pph_type: Optional[str] = None
+    pph_percentage: Optional[float] = 0
+    pph_amount: Optional[float] = 0
+    admin_bank: Optional[float] = 0
+
+@api_router.patch("/invoices-full/{invoice_id}/edit-deductions")
+async def edit_invoice_deductions(invoice_id: str, data: EditDeductionsRequest, current_user: User = Depends(get_current_user)):
+    """Approval can edit PPh and Admin Bank on proses_bayar invoices before bank process"""
+    if current_user.role not in ["approval", "admin"]:
+        raise HTTPException(status_code=403, detail="Only approval/admin users can edit deductions")
+    
+    invoice = await db.invoices_full.find_one({"id": invoice_id}, {"_id": 0})
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    
+    if invoice.get("status") != "proses_bayar":
+        raise HTTPException(status_code=400, detail="Hanya invoice dengan status 'proses_bayar' yang bisa diedit")
+    
+    subtotal = invoice.get("subtotal", invoice.get("total_amount", 0))
+    pph_amount = 0
+    if data.pph_type and data.pph_percentage and data.pph_percentage > 0:
+        pph_amount = subtotal * (data.pph_percentage / 100)
+    
+    now = datetime.now(timezone.utc)
+    await db.invoices_full.update_one({"id": invoice_id}, {"$set": {
+        "pph_type": data.pph_type,
+        "pph_percentage": data.pph_percentage or 0,
+        "pph_amount": pph_amount,
+        "admin_bank": data.admin_bank or 0,
+        "updated_at": now.isoformat()
+    }})
+    
+    return {"message": "PPh dan Admin Bank berhasil diperbarui", "pph_amount": pph_amount, "admin_bank": data.admin_bank}
+
+@api_router.patch("/internal/payment-requests/{request_id}/edit-deductions")
+async def edit_internal_deductions(request_id: str, data: EditDeductionsRequest, current_user: User = Depends(get_current_user)):
+    """Approval can edit PPh and Admin Bank on internal payment requests before processing"""
+    if current_user.role not in ["approval", "admin"]:
+        raise HTTPException(status_code=403, detail="Only approval/admin can edit deductions")
+    
+    request = await db.internal_payment_requests.find_one({"id": request_id}, {"_id": 0})
+    if not request:
+        raise HTTPException(status_code=404, detail="Request not found")
+    
+    now = datetime.now(timezone.utc)
+    await db.internal_payment_requests.update_one({"id": request_id}, {"$set": {
+        "pph_type": data.pph_type,
+        "pph_percentage": data.pph_percentage or 0,
+        "pph_amount": data.pph_amount or 0,
+        "admin_bank": data.admin_bank or 0,
+        "updated_at": now.isoformat()
+    }})
+    
+    return {"message": "PPh dan Admin Bank berhasil diperbarui"}
+
+# ============ ADMIN BULK DELETE ENDPOINT ============
+
+class BulkDeleteRequest(BaseModel):
+    reason: str = "Hapus semua data"
+
+@api_router.delete("/admin/bulk-delete/{collection_type}")
+async def admin_bulk_delete(collection_type: str, data: BulkDeleteRequest, current_user: User = Depends(get_current_user)):
+    """Admin can delete all documents from a specific collection"""
+    if current_user.role != "admin":
+        raise HTTPException(status_code=403, detail="Only admin can perform bulk delete")
+    
+    collection_map = {
+        "purchase_orders": "purchase_orders",
+        "invoices_full": "invoices_full",
+        "payment_requests": "payment_requests",
+        "internal_payment_requests": "internal_payment_requests",
+        "bank_process": "bank_process",
+        "recipients": "recipients",
+        "suppliers": "suppliers",
+        "companies": "companies",
+    }
+    
+    if collection_type not in collection_map:
+        raise HTTPException(status_code=400, detail=f"Invalid collection type: {collection_type}")
+    
+    coll_name = collection_map[collection_type]
+    count = await db[coll_name].count_documents({})
+    
+    if count == 0:
+        return {"message": "Tidak ada data untuk dihapus", "deleted_count": 0}
+    
+    now = datetime.now(timezone.utc)
+    # Log the bulk delete
+    log = {
+        "id": str(uuid.uuid4()),
+        "transaction_type": f"bulk_{collection_type}",
+        "deleted_by": current_user.id,
+        "deleted_by_name": current_user.name,
+        "reason": data.reason,
+        "deleted_count": count,
+        "deleted_at": now.isoformat()
+    }
+    await db.deletion_logs.insert_one(log)
+    
+    result = await db[coll_name].delete_many({})
+    
+    return {"message": f"Berhasil menghapus {result.deleted_count} data dari {collection_type}", "deleted_count": result.deleted_count}
+
+# ============ ADMIN IMPORT EXCEL ENDPOINT ============
+
+@api_router.post("/admin/import/{collection_type}")
+async def admin_import_data(collection_type: str, file: UploadFile = File(...), current_user: User = Depends(get_current_user)):
+    """Admin can import data from Excel file"""
+    if current_user.role != "admin":
+        raise HTTPException(status_code=403, detail="Only admin can import data")
+    
+    valid_types = ["purchase_orders", "invoices_full", "payment_requests", "internal_payment_requests", "bank_process", "recipients", "suppliers", "companies"]
+    if collection_type not in valid_types:
+        raise HTTPException(status_code=400, detail=f"Invalid collection type: {collection_type}")
+    
+    if not file.filename.endswith(('.xlsx', '.xls', '.csv')):
+        raise HTTPException(status_code=400, detail="File harus berformat Excel (.xlsx/.xls) atau CSV (.csv)")
+    
+    import io
+    try:
+        import openpyxl
+    except ImportError:
+        raise HTTPException(status_code=500, detail="openpyxl library not installed")
+    
+    contents = await file.read()
+    now = datetime.now(timezone.utc)
+    
+    try:
+        if file.filename.endswith('.csv'):
+            import csv
+            reader = csv.DictReader(io.StringIO(contents.decode('utf-8')))
+            rows = list(reader)
+        else:
+            wb = openpyxl.load_workbook(io.BytesIO(contents))
+            ws = wb.active
+            headers = [str(cell.value).strip() if cell.value else '' for cell in ws[1]]
+            rows = []
+            for row in ws.iter_rows(min_row=2, values_only=True):
+                row_dict = {}
+                for i, val in enumerate(row):
+                    if i < len(headers) and headers[i]:
+                        row_dict[headers[i]] = val
+                if any(v is not None for v in row_dict.values()):
+                    rows.append(row_dict)
+        
+        if not rows:
+            raise HTTPException(status_code=400, detail="File tidak memiliki data")
+        
+        # Process rows - add id and timestamps
+        documents = []
+        for row in rows:
+            doc = {k: (str(v) if v is not None else '') for k, v in row.items() if k}
+            if 'id' not in doc or not doc['id']:
+                doc['id'] = str(uuid.uuid4())
+            doc['imported_at'] = now.isoformat()
+            doc['imported_by'] = current_user.name
+            # Convert numeric fields
+            for key in ['amount', 'total_amount', 'subtotal', 'ppn_amount', 'pph_amount', 'admin_bank', 'quantity', 'unit_price']:
+                if key in doc and doc[key]:
+                    try:
+                        doc[key] = float(str(doc[key]).replace(',', '').replace('.', '').strip() or 0)
+                    except (ValueError, TypeError):
+                        pass
+            documents.append(doc)
+        
+        result = await db[collection_type].insert_many(documents)
+        
+        return {"message": f"Berhasil mengimport {len(result.inserted_ids)} data ke {collection_type}", "imported_count": len(result.inserted_ids), "total_rows": len(rows)}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Error processing file: {str(e)}")
+
 
 app.include_router(api_router)
 

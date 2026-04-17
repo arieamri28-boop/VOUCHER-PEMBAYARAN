@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import Layout from '../components/Layout';
 import { DeleteConfirmDialog } from '../components/DeleteConfirmDialog';
+import { AdminBulkActions } from '../components/AdminBulkActions';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -380,6 +381,9 @@ export default function BankProcess() {
           <Button variant="outline" onClick={fetchData} data-testid="refresh-bank-process">
             <RefreshCw className="h-4 w-4 mr-2" /> Refresh
           </Button>
+          {user?.role === 'admin' && (
+            <AdminBulkActions collectionType="bank_process" collectionLabel="Bank Process" onRefresh={fetchData} />
+          )}
         </div>
 
         {/* Info Card */}
