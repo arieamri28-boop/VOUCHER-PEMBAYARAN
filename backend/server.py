@@ -2257,8 +2257,8 @@ async def get_internal_payment_requests(current_user: User = Depends(get_current
         # Internal users can only see their own requests
         query = {"created_by": current_user.id}
     elif current_user.role == "approval":
-        # Approval users see all requests with proses_bayar or submitted status
-        query = {"status": {"$in": ["proses_bayar", "submitted"]}}
+        # Approval users see all requests with proses_bayar, submitted, or bank_process status
+        query = {"status": {"$in": ["proses_bayar", "submitted", "bank_process"]}}
     elif current_user.role != "admin":
         # Other roles cannot access
         raise HTTPException(status_code=403, detail="Access denied")
@@ -2532,12 +2532,12 @@ async def select_bank_for_payment(selections: List[BankSelection], current_user:
         if selection.request_type == "internal":
             await db.internal_payment_requests.update_one(
                 {"id": selection.request_id},
-                {"$set": {"bank_selected": selection.bank_type, "updated_at": now.isoformat()}}
+                {"$set": {"bank_selected": selection.bank_type, "status": "bank_process", "updated_at": now.isoformat()}}
             )
         else:
             await db.invoices_full.update_one(
                 {"id": selection.request_id},
-                {"$set": {"bank_selected": selection.bank_type, "updated_at": now.isoformat()}}
+                {"$set": {"bank_selected": selection.bank_type, "status": "bank_process", "updated_at": now.isoformat()}}
             )
     
     return {"message": f"Created {len(created_items)} bank process items", "items": created_items}
@@ -3162,6 +3162,7 @@ async def revert_internal_payment(request_id: str, data: RevertRequest = RevertR
     revert_map = {
         "approved": "proses_bayar",
         "rejected": "proses_bayar",
+        "bank_process": "proses_bayar",
     }
     
     if current_status not in revert_map:
@@ -3171,8 +3172,12 @@ async def revert_internal_payment(request_id: str, data: RevertRequest = RevertR
     await db.internal_payment_requests.update_one(
         {"id": request_id},
         {"$set": {"status": revert_map[current_status], "updated_at": now.isoformat()},
-         "$unset": {"approved_by": "", "approved_by_name": "", "approved_at": "", "rejection_reason": ""}}
+         "$unset": {"approved_by": "", "approved_by_name": "", "approved_at": "", "rejection_reason": "", "bank_selected": ""}}
     )
+    
+    # Also remove from bank_process if reverted from bank_process
+    if current_status == "bank_process":
+        await db.bank_process.delete_many({"source_id": request_id, "source_type": "internal", "status": "selected"})
     
     return {"message": f"Request dikembalikan ke status 'proses_bayar'", "new_status": "proses_bayar"}
 

@@ -896,7 +896,7 @@ export default function PaymentRequests() {
                                 </Button>
                               )}
                               {/* Revert internal request */}
-                              {['approval', 'admin'].includes(user?.role) && ['approved', 'rejected'].includes(request.status) && (
+                              {['approval', 'admin'].includes(user?.role) && ['approved', 'rejected', 'bank_process'].includes(request.status) && (
                                 <Button
                                   size="sm"
                                   variant="outline"
