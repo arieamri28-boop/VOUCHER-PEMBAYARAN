@@ -499,6 +499,8 @@ export default function PaymentRequests() {
                         <th className="px-4 py-3 text-sm font-semibold">Tanggal Invoice</th>
                         <th className="px-4 py-3 text-sm font-semibold">Supplier</th>
                         <th className="px-4 py-3 text-sm font-semibold">Perusahaan</th>
+                        <th className="px-4 py-3 text-sm font-semibold">No. Rekening</th>
+                        <th className="px-4 py-3 text-sm font-semibold">Bank</th>
                         <th className="px-4 py-3 text-sm font-semibold">Total</th>
                         <th className="px-4 py-3 text-sm font-semibold">Status</th>
                         <th className="px-4 py-3 text-sm font-semibold">Umur Hutang</th>
@@ -542,6 +544,8 @@ export default function PaymentRequests() {
                             <td className="px-4 py-3 text-sm">{new Date(invoice.invoice_date).toLocaleDateString('id-ID')}</td>
                             <td className="px-4 py-3">{invoice.supplier_name}</td>
                             <td className="px-4 py-3">{invoice.company_name || '-'}</td>
+                            <td className="px-4 py-3 font-mono text-xs">{invoice.supplier_data?.nomor_rekening || '-'}</td>
+                            <td className="px-4 py-3 text-sm">{invoice.supplier_data?.nama_bank || '-'}</td>
                             <td className="px-4 py-3 font-mono">Rp {invoice.total_amount?.toLocaleString('id-ID')}</td>
                             <td className="px-4 py-3"><StatusBadge status={invoice.status} /></td>
                             <td className="px-4 py-3">

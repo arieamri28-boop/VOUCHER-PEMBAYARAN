@@ -136,8 +136,10 @@ export default function BankProcess() {
             <tr className="bg-slate-50 text-left">
               <th className="px-3 py-2 font-semibold">No. Request</th>
               <th className="px-3 py-2 font-semibold">Tipe</th>
+              <th className="px-3 py-2 font-semibold">Perusahaan</th>
               <th className="px-3 py-2 font-semibold">Penerima</th>
               <th className="px-3 py-2 font-semibold">Rekening</th>
+              <th className="px-3 py-2 font-semibold">Bank</th>
               <th className="px-3 py-2 font-semibold text-right">Nilai Pengajuan</th>
               <th className="px-3 py-2 font-semibold text-right">Sebelum PPN</th>
               <th className="px-3 py-2 font-semibold">Admin Bank</th>
@@ -152,8 +154,10 @@ export default function BankProcess() {
               <tr key={item.id} className="border-b hover:bg-slate-50" data-testid={`bank-item-${item.id}`}>
                 <td className="px-3 py-2 font-mono font-semibold">{item.request_number}</td>
                 <td className="px-3 py-2">{item.tipe_request}</td>
+                <td className="px-3 py-2 text-sm">{item.company_name || '-'}</td>
                 <td className="px-3 py-2">{item.penerima_nama}</td>
                 <td className="px-3 py-2 font-mono text-xs">{item.penerima_rekening}</td>
+                <td className="px-3 py-2 text-sm">{item.penerima_bank || '-'}</td>
                 <td className="px-3 py-2 text-right font-mono">Rp {formatCurrency(item.nilai_pengajuan)}</td>
                 <td className="px-3 py-2 text-right font-mono">Rp {formatCurrency(item.nilai_sebelum_ppn)}</td>
                 <td className="px-3 py-2">
@@ -221,7 +225,7 @@ export default function BankProcess() {
           </tbody>
           <tfoot>
             <tr className="bg-slate-100 font-semibold">
-              <td colSpan="4" className="px-3 py-2">TOTAL</td>
+              <td colSpan="6" className="px-3 py-2">TOTAL</td>
               <td className="px-3 py-2 text-right font-mono">
                 Rp {formatCurrency(items.reduce((sum, i) => sum + (i.nilai_pengajuan || 0), 0))}
               </td>
@@ -320,7 +324,10 @@ export default function BankProcess() {
                   <tr className="bg-slate-50 text-left">
                     <th className="px-3 py-2 font-semibold">No. Request</th>
                     <th className="px-3 py-2 font-semibold">Tipe</th>
+                    <th className="px-3 py-2 font-semibold">Perusahaan</th>
                     <th className="px-3 py-2 font-semibold">Penerima</th>
+                    <th className="px-3 py-2 font-semibold">No. Rekening</th>
+                    <th className="px-3 py-2 font-semibold">Bank</th>
                     <th className="px-3 py-2 font-semibold text-right">Nominal Transaksi</th>
                     <th className="px-3 py-2 font-semibold">Export Terakhir</th>
                     <th className="px-3 py-2 font-semibold text-center">Jumlah Export</th>
@@ -334,7 +341,10 @@ export default function BankProcess() {
                       <td className="px-3 py-2">
                         <span className="px-2 py-1 bg-slate-100 rounded text-xs font-semibold">{item.tipe_request}</span>
                       </td>
+                      <td className="px-3 py-2 text-sm">{item.company_name || '-'}</td>
                       <td className="px-3 py-2">{item.penerima_nama}</td>
+                      <td className="px-3 py-2 font-mono text-xs">{item.penerima_rekening || '-'}</td>
+                      <td className="px-3 py-2 text-sm">{item.penerima_bank || '-'}</td>
                       <td className="px-3 py-2 text-right font-mono font-bold text-emerald-600">
                         Rp {formatCurrency(item.nominal_transaksi)}
                       </td>
