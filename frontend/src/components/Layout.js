@@ -33,6 +33,7 @@ export default function Layout({ children }) {
     { name: 'Suppliers', path: '/suppliers', icon: Users, roles: ['purchasing', 'gudang', 'admin'] },
     { name: 'Companies', path: '/companies', icon: Users, roles: ['purchasing', 'gudang', 'admin'] },
     { name: 'Purchase Orders', path: '/purchase-orders', icon: FileText, roles: ['purchasing', 'gudang', 'account_payable', 'admin'] },
+    { name: 'Kode Bank', path: '/bank-codes', icon: Building2, roles: ['purchasing', 'admin'] },
     { name: 'Invoices', path: '/invoices', icon: Receipt, roles: ['gudang', 'account_payable', 'admin'] },
     { name: 'Payment Requests', path: '/payment-requests', icon: DollarSign, roles: ['account_payable', 'approval', 'admin'] },
     { name: 'Data Penerima', path: '/recipients', icon: UserCircle, roles: ['approval', 'admin'] },

@@ -13,6 +13,7 @@ import Users from "./pages/Users";
 import InternalPaymentForm from "./pages/InternalPaymentForm";
 import Recipients from "./pages/Recipients";
 import BankProcess from "./pages/BankProcess";
+import BankCodes from "./pages/BankCodes";
 import UploadBukti from "./pages/UploadBukti";
 import { Toaster } from "sonner";
 
@@ -103,6 +104,11 @@ function App() {
           <Route path="/bank-process" element={
             <ProtectedRoute>
               <BankProcess />
+            </ProtectedRoute>
+          } />
+          <Route path="/bank-codes" element={
+            <ProtectedRoute>
+              <BankCodes />
             </ProtectedRoute>
           } />
           <Route path="/upload-bukti" element={
