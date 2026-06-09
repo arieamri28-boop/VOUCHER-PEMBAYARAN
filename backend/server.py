@@ -2757,20 +2757,54 @@ async def export_bank_process(bank_type: str, include_exported: bool = False, cu
             if company:
                 companies_cache[item.get("company_id")] = company
     
+    # Get bank codes for swift code lookup
+    bank_codes_list = await db.bank_codes.find({}, {"_id": 0}).to_list(500)
+    
+    def get_swift_code(bank_sumber_name, target_bank_name):
+        """Look up swift code by matching bank sumber and target bank"""
+        if not bank_sumber_name or not target_bank_name:
+            return ""
+        bs = bank_sumber_name.upper()
+        tb = target_bank_name.upper()
+        for bc in bank_codes_list:
+            if bc.get("nama_bank_sumber", "").upper() in bs or bs in bc.get("nama_bank_sumber", "").upper():
+                if bc.get("nama_bank", "").upper() in tb or tb in bc.get("nama_bank", "").upper():
+                    return bc.get("swift_code", "")
+        # Fallback: just match target bank name
+        for bc in bank_codes_list:
+            if bc.get("nama_bank", "").upper() in tb or tb in bc.get("nama_bank", "").upper():
+                return bc.get("swift_code", "")
+        return ""
+    
+    def get_trx_remark(item):
+        """Generate TrxRemark based on transaction type"""
+        tipe = item.get("tipe_request", "")
+        nama = item.get("penerima_nama", "")
+        req_num = item.get("request_number", "")
+        if tipe == "INVOICE":
+            abbr = "".join([w[0] for w in nama.split()[:3]]).upper() if nama else "XXX"
+            return f"AP<>{abbr}<>{req_num}"
+        else:
+            return f"{tipe}<>{nama}"
+
     if bank_type == "BRI":
-        # Create Excel file
+        # Create Excel file matching exact BRI template
         wb = openpyxl.Workbook()
         ws = wb.active
         ws.title = "BRI Payment"
         
-        # BRI Header row
+        # Full BRI template headers (37 columns)
         headers = [
-            "No", "CustRefNo", "InstructionCode", "ValueDate", "Debit Account", 
+            "No", "CustRefNo", "InstructionCode", "ValueDate", "Debit Account",
             "Sender Name", "BenBankIdentifier", "Credit Account", "Beneficiary Name",
             "Beneficiary Address", "Amount", "Currency", "TrxRemark", "Notification",
             "Charge Type", "FxCode", "Rate", "Voucher Code", "Sender Address",
             "Ben Mobile Number", "Sender Country Code", "Beneficiary Country Code",
-            "BenBankName", "BenBankAddress", "BenBankCountryCode"
+            "BenBankName", "BenBankAddress", "BenBankCountryCode",
+            "InterBankIdentifier", "InterBankName", "InterBankAddress", "InterBankCountryCode",
+            "Beneficiary Category", "Beneficiary Relation", "BI Transaction Code",
+            "Simodis Info", "Enrichment Details 1", "Enrichment Details 2",
+            "Enrichment Details 3", "Enrichment Details 4"
         ]
         
         # Write headers
@@ -2780,34 +2814,52 @@ async def export_bank_process(bank_type: str, include_exported: bool = False, cu
             cell.fill = PatternFill(start_color="CCCCCC", end_color="CCCCCC", fill_type="solid")
         
         # Write data rows
+        value_date = now.strftime("%Y%m%d%H%M")
+        
         for row_num, item in enumerate(items, 2):
+            idx = row_num - 1
             company = companies_cache.get(item.get("company_id"), {})
+            company_bank = company.get("nama_bank", "")
+            penerima_bank = item.get("penerima_bank", "")
+            swift = get_swift_code(company_bank, penerima_bank)
             
-            ws.cell(row=row_num, column=1, value=row_num - 1)  # No
-            ws.cell(row=row_num, column=2, value=item.get("request_number", ""))  # CustRefNo
+            ws.cell(row=row_num, column=1, value=idx)  # No
+            ws.cell(row=row_num, column=2, value=idx)  # CustRefNo = same as No
             ws.cell(row=row_num, column=3, value="BIF")  # InstructionCode
-            ws.cell(row=row_num, column=4, value=now.strftime("%Y%m%d"))  # ValueDate
+            ws.cell(row=row_num, column=4, value=value_date)  # ValueDate YYYYMMDDHHMM
             ws.cell(row=row_num, column=5, value=company.get("nomor_rekening", ""))  # Debit Account
             ws.cell(row=row_num, column=6, value=company.get("nama_perusahaan", ""))  # Sender Name
-            ws.cell(row=row_num, column=7, value=item.get("penerima_kode_bank", ""))  # BenBankIdentifier
+            ws.cell(row=row_num, column=7, value=swift)  # BenBankIdentifier (Swift Code)
             ws.cell(row=row_num, column=8, value=item.get("penerima_rekening", ""))  # Credit Account
             ws.cell(row=row_num, column=9, value=item.get("penerima_nama", ""))  # Beneficiary Name
-            ws.cell(row=row_num, column=10, value=item.get("penerima_kota", "MAKASSAR"))  # Beneficiary Address
+            ws.cell(row=row_num, column=10, value="MAKASSAR")  # Beneficiary Address
             ws.cell(row=row_num, column=11, value=item.get("nominal_transaksi", 0))  # Amount
             ws.cell(row=row_num, column=12, value="IDR")  # Currency
-            ws.cell(row=row_num, column=13, value=f"{item.get('tipe_request', '')} {item.get('request_number', '')}")  # TrxRemark
-            ws.cell(row=row_num, column=14, value="0")  # Notification
+            ws.cell(row=row_num, column=13, value=get_trx_remark(item))  # TrxRemark
+            ws.cell(row=row_num, column=14, value="")  # Notification - kosong
             ws.cell(row=row_num, column=15, value="OUR")  # Charge Type
-            ws.cell(row=row_num, column=16, value="")  # FxCode
-            ws.cell(row=row_num, column=17, value="")  # Rate
-            ws.cell(row=row_num, column=18, value="")  # Voucher Code
-            ws.cell(row=row_num, column=19, value=item.get("penerima_kota", "MAKASSAR"))  # Sender Address
-            ws.cell(row=row_num, column=20, value="")  # Ben Mobile Number
+            ws.cell(row=row_num, column=16, value="ID")  # FxCode
+            ws.cell(row=row_num, column=17, value="")  # Rate - kosong
+            ws.cell(row=row_num, column=18, value="")  # Voucher Code - kosong
+            ws.cell(row=row_num, column=19, value="MAKASSAR")  # Sender Address
+            ws.cell(row=row_num, column=20, value=item.get("penerima_wa", "") or item.get("penerima_phone", ""))  # Ben Mobile Number
             ws.cell(row=row_num, column=21, value="ID")  # Sender Country Code
             ws.cell(row=row_num, column=22, value="ID")  # Beneficiary Country Code
-            ws.cell(row=row_num, column=23, value=item.get("penerima_bank", ""))  # BenBankName
-            ws.cell(row=row_num, column=24, value=item.get("penerima_kota", "MAKASSAR"))  # BenBankAddress
+            ws.cell(row=row_num, column=23, value=penerima_bank)  # BenBankName
+            ws.cell(row=row_num, column=24, value="MAKASSAR")  # BenBankAddress
             ws.cell(row=row_num, column=25, value="ID")  # BenBankCountryCode
+            ws.cell(row=row_num, column=26, value="")  # InterBankIdentifier - kosong
+            ws.cell(row=row_num, column=27, value="")  # InterBankName - kosong
+            ws.cell(row=row_num, column=28, value="")  # InterBankAddress - kosong
+            ws.cell(row=row_num, column=29, value="")  # InterBankCountryCode - kosong
+            ws.cell(row=row_num, column=30, value="C9")  # Beneficiary Category
+            ws.cell(row=row_num, column=31, value="A")  # Beneficiary Relation
+            ws.cell(row=row_num, column=32, value="4")  # BI Transaction Code
+            ws.cell(row=row_num, column=33, value="")  # Simodis Info - kosong
+            ws.cell(row=row_num, column=34, value="")  # Enrichment Details 1
+            ws.cell(row=row_num, column=35, value="")  # Enrichment Details 2
+            ws.cell(row=row_num, column=36, value="")  # Enrichment Details 3
+            ws.cell(row=row_num, column=37, value="")  # Enrichment Details 4
         
         # Add summary row
         summary_row = len(items) + 3
@@ -2835,9 +2887,11 @@ async def export_bank_process(bank_type: str, include_exported: bool = False, cu
         # Data rows
         for idx, item in enumerate(items, 1):
             company = companies_cache.get(item.get("company_id"), {})
+            company_bank = company.get("nama_bank", "")
+            penerima_bank = item.get("penerima_bank", "")
             
             # Determine transfer type based on bank
-            transfer_type = "PB" if "BSI" in (item.get("penerima_bank", "") or "").upper() else "BI FAST"
+            transfer_type = "PB" if "BSI" in (penerima_bank or "").upper() else "BI FAST"
             
             row = "|".join([
                 str(idx),  # Row number
@@ -2858,8 +2912,8 @@ async def export_bank_process(bank_type: str, include_exported: bool = False, cu
                 "",  # KODE TUJUAN TRANSAKSI
                 "",  # UNDERLYING DOC TYPE CODE
                 "",  # DOC UNDERLYING CODE
-                item.get("penerima_bank", "") or "",  # NAMA BANK
-                item.get("penerima_kode_bank") or "451",  # KODE BANK - default to 451 if None
+                penerima_bank or "",  # NAMA BANK
+                get_swift_code(company_bank, penerima_bank) or "451",  # KODE BANK
                 "R",  # BENEFICIARY CITIZENSHIP
                 "W",  # BENEFICIARY NATIONALITY
                 "",  # BENEFICIARY CATEGORY
@@ -2867,7 +2921,7 @@ async def export_bank_process(bank_type: str, include_exported: bool = False, cu
                 "",  # BENEFICIARY IDENTIFICATION NUMBER
                 item.get("penerima_kota") or "MAKASSAR",  # KOTA
                 "OUR",  # CHARGE TYPE
-                f"{item.get('tipe_request') or ''} {item.get('request_number') or ''}",  # PESAN
+                get_trx_remark(item),  # PESAN
                 ""  # ADDITIONAL MESSAGE
             ])
             lines.append(row + "|")
