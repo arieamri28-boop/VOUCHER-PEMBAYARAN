@@ -2877,60 +2877,79 @@ async def export_bank_process(bank_type: str, include_exported: bool = False, cu
         media_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         
     else:  # BSI
-        # Create TXT file with pipe delimiter
-        lines = []
+        # Create Excel file matching BSI template
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "BSI Payment"
         
-        # Header row
-        header = f"0|SUPPLIER|{now.strftime('%Y-%m-%d')}|{len(items)}|{now.strftime('%Y%m%d%H%M%S')}|"
-        lines.append(header)
+        # BSI template headers (29 columns: No + 28 data columns)
+        headers = [
+            "No.", "SUBYEK PEMBAYARAN (50)", "TIPE TRANSFER", "DARI REK (16)", "DARI REK  (CCY)",
+            "BENEFICIARY COUNTRY", "BENEFICIARY TYPE", "TUJUAN", "BENEFICIARY ACCT NAME",
+            "BENEFICIARY NOTIF EMAIL(100)", "CREDIT AMOUNT CCY", "JUMLAH", "TARIF KHUSUS",
+            "TREASURY NUMBER", "TIPE TRANSAKSI", "KODE TUJUAN TRANSAKSI",
+            "UNDERLTYING DOC. TYPE CODE", "DOC. UNDERLYING CODE", "NAMA BANK", "KODE BANK",
+            "BENEFICIARY CITIZENSHIP", "BENEFICIARY NATIONALITY", "BENEFICIARY CATEGORY",
+            "BENEFICIARY IDENTIFICATION TYPE", "BENEFICIARY IDENTIFICATION NUMBER",
+            "KOTA", "CHARGE TYPE", "PESAN", "ADDITIONAL MESSAGE"
+        ]
         
-        # Data rows
-        for idx, item in enumerate(items, 1):
+        for col, header in enumerate(headers, 1):
+            cell = ws.cell(row=1, column=col, value=header)
+            cell.font = Font(bold=True)
+            cell.fill = PatternFill(start_color="CCCCCC", end_color="CCCCCC", fill_type="solid")
+        
+        for row_num, item in enumerate(items, 2):
+            idx = row_num - 1
             company = companies_cache.get(item.get("company_id"), {})
-            company_bank = company.get("nama_bank", "")
             penerima_bank = item.get("penerima_bank", "")
             
-            # Determine transfer type based on bank
-            transfer_type = "PB" if "BSI" in (penerima_bank or "").upper() else "BI FAST"
+            # BSI TrxRemark uses spaces
+            tipe = item.get("tipe_request", "")
+            nama = item.get("penerima_nama", "")
+            req_num = item.get("request_number", "")
+            if tipe == "INVOICE":
+                abbr = "".join([w[0] for w in nama.split()[:3]]).upper() if nama else "XXX"
+                pesan = f"AP {abbr} {req_num}"
+            else:
+                pesan = f"{tipe} {nama}"
             
-            row = "|".join([
-                str(idx),  # Row number
-                company.get("nama_perusahaan", "") or "",  # SUPPLIER
-                transfer_type,  # TIPE TRANSFER
-                company.get("nomor_rekening", "") or "",  # DARI REK
-                "IDR",  # DARI REK CCY
-                "ID",  # BENEFICIARY COUNTRY
-                "Beneficiary Account",  # BENEFICIARY TYPE
-                item.get("penerima_rekening", "") or "",  # TUJUAN
-                item.get("penerima_nama", "") or "",  # BENEFICIARY ACCT NAME
-                item.get("penerima_email", "") or "",  # BENEFICIARY NOTIF EMAIL
-                "IDR",  # CREDIT AMOUNT CCY
-                str(int(item.get("nominal_transaksi", 0) or 0)),  # JUMLAH
-                "",  # TARIF KHUSUS
-                "",  # TREASURY NUMBER
-                "",  # TIPE TRANSAKSI
-                "",  # KODE TUJUAN TRANSAKSI
-                "",  # UNDERLYING DOC TYPE CODE
-                "",  # DOC UNDERLYING CODE
-                penerima_bank or "",  # NAMA BANK
-                get_swift_code(company_bank, penerima_bank) or "451",  # KODE BANK
-                "R",  # BENEFICIARY CITIZENSHIP
-                "W",  # BENEFICIARY NATIONALITY
-                "",  # BENEFICIARY CATEGORY
-                "",  # BENEFICIARY IDENTIFICATION TYPE
-                "",  # BENEFICIARY IDENTIFICATION NUMBER
-                item.get("penerima_kota") or "MAKASSAR",  # KOTA
-                "OUR",  # CHARGE TYPE
-                get_trx_remark(item),  # PESAN
-                ""  # ADDITIONAL MESSAGE
-            ])
-            lines.append(row + "|")
+            ws.cell(row=row_num, column=1, value=idx)  # No.
+            ws.cell(row=row_num, column=2, value=company.get("nama_perusahaan", ""))  # SUBYEK PEMBAYARAN
+            ws.cell(row=row_num, column=3, value="BI FAST")  # TIPE TRANSFER
+            ws.cell(row=row_num, column=4, value=company.get("nomor_rekening", ""))  # DARI REK
+            ws.cell(row=row_num, column=5, value="IDR")  # DARI REK CCY
+            ws.cell(row=row_num, column=6, value="Indonesia")  # BENEFICIARY COUNTRY
+            ws.cell(row=row_num, column=7, value="Beneficiary Account")  # BENEFICIARY TYPE
+            ws.cell(row=row_num, column=8, value=item.get("penerima_rekening", ""))  # TUJUAN
+            ws.cell(row=row_num, column=9, value=item.get("penerima_nama", ""))  # BENEFICIARY ACCT NAME
+            ws.cell(row=row_num, column=10, value=item.get("penerima_email", "") or item.get("penerima_wa", ""))  # NOTIF EMAIL
+            ws.cell(row=row_num, column=11, value="IDR")  # CREDIT AMOUNT CCY
+            ws.cell(row=row_num, column=12, value=item.get("nominal_transaksi", 0))  # JUMLAH
+            ws.cell(row=row_num, column=13, value="")  # TARIF KHUSUS
+            ws.cell(row=row_num, column=14, value="")  # TREASURY NUMBER
+            ws.cell(row=row_num, column=15, value="")  # TIPE TRANSAKSI
+            ws.cell(row=row_num, column=16, value="")  # KODE TUJUAN TRANSAKSI
+            ws.cell(row=row_num, column=17, value="")  # UNDERLYING DOC TYPE CODE
+            ws.cell(row=row_num, column=18, value="")  # DOC UNDERLYING CODE
+            ws.cell(row=row_num, column=19, value=penerima_bank)  # NAMA BANK
+            ws.cell(row=row_num, column=20, value="")  # KODE BANK - kosong
+            ws.cell(row=row_num, column=21, value="Resident")  # BENEFICIARY CITIZENSHIP
+            ws.cell(row=row_num, column=22, value="WNI")  # BENEFICIARY NATIONALITY
+            ws.cell(row=row_num, column=23, value="")  # BENEFICIARY CATEGORY
+            ws.cell(row=row_num, column=24, value="")  # BENEFICIARY IDENTIFICATION TYPE
+            ws.cell(row=row_num, column=25, value="")  # BENEFICIARY IDENTIFICATION NUMBER
+            ws.cell(row=row_num, column=26, value="Makassar")  # KOTA
+            ws.cell(row=row_num, column=27, value="Our")  # CHARGE TYPE
+            ws.cell(row=row_num, column=28, value=pesan)  # PESAN
+            ws.cell(row=row_num, column=29, value="")  # ADDITIONAL MESSAGE
         
-        content = "\n".join(lines)
-        output = io.BytesIO(content.encode('utf-8'))
+        output = io.BytesIO()
+        wb.save(output)
+        output.seek(0)
         
-        filename = f"BSI_Payment_{now.strftime('%Y%m%d_%H%M%S')}.txt"
-        media_type = "text/plain"
+        filename = f"BSI_Payment_{now.strftime('%Y%m%d_%H%M%S')}.xlsx"
+        media_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     
     # Update status of exported items
     item_ids = [item.get("id") for item in items]
