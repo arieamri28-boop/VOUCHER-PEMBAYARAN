@@ -2435,13 +2435,11 @@ async def select_bank_for_payment(selections: List[BankSelection], current_user:
             if not source:
                 continue
             
-            # Check if already selected
-            existing = await db.bank_process.find_one({
+            # Remove existing bank_process item if any (replace on re-process)
+            await db.bank_process.delete_many({
                 "source_id": selection.request_id,
                 "source_type": "internal"
-            }, {"_id": 0})
-            if existing:
-                continue
+            })
             
             # Get recipient data
             recipient = await db.recipients.find_one({"nama": source.get("penerima_nama")}, {"_id": 0})
@@ -2482,13 +2480,11 @@ async def select_bank_for_payment(selections: List[BankSelection], current_user:
             if not source:
                 continue
             
-            # Check if already selected
-            existing = await db.bank_process.find_one({
+            # Remove existing bank_process item if any (replace on re-process)
+            await db.bank_process.delete_many({
                 "source_id": selection.request_id,
                 "source_type": "invoice"
-            }, {"_id": 0})
-            if existing:
-                continue
+            })
             
             # Get supplier/recipient data
             supplier = source.get("supplier_data", {})
@@ -2568,14 +2564,11 @@ async def process_invoices_to_bank(data: InvoiceToBankRequest, current_user: Use
             errors.append(f"Invoice {invoice_id} tidak ditemukan")
             continue
         
-        # Check if already in bank process
-        existing = await db.bank_process.find_one({
+        # Remove existing bank_process item if any (replace on re-process)
+        await db.bank_process.delete_many({
             "source_id": invoice_id,
             "source_type": "invoice"
-        }, {"_id": 0})
-        if existing:
-            errors.append(f"Invoice {invoice.get('invoice_number')} sudah dalam proses bank")
-            continue
+        })
         
         # Get supplier data
         supplier = invoice.get("supplier_data", {})
@@ -3250,7 +3243,7 @@ async def revert_internal_payment(request_id: str, data: RevertRequest = RevertR
     
     # Also remove from bank_process if reverted from bank_process
     if current_status == "bank_process":
-        await db.bank_process.delete_many({"source_id": request_id, "source_type": "internal", "status": "selected"})
+        await db.bank_process.delete_many({"source_id": request_id, "source_type": "internal"})
     
     return {"message": f"Request dikembalikan ke status 'proses_bayar'", "new_status": "proses_bayar"}
 
