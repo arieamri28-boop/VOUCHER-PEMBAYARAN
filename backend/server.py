@@ -2129,34 +2129,39 @@ async def get_approval_users(current_user: User = Depends(get_current_user)):
     if current_user.role not in ["internal", "admin", "approval"]:
         raise HTTPException(status_code=403, detail="Access denied")
     
-    # Get recipients from recipients collection
-    recipients = await db.recipients.find({"is_active": True}, {"_id": 0}).to_list(100)
-    
-    # Format response with required fields
     result = []
-    for recipient in recipients:
-        result.append({
-            "id": recipient.get("id"),
-            "name": recipient.get("nama"),
-            "email": recipient.get("email"),
-            "nomor_rekening": recipient.get("nomor_rekening"),
-            "nama_bank": recipient.get("nama_bank"),
-            "kode_bank": recipient.get("kode_bank"),
-            "nomor_wa": recipient.get("nomor_wa"),
-            "kota": recipient.get("kota")
-        })
+    seen_ids = set()
     
-    # Also include approval users if they have bank details (backward compatibility)
+    # Get all recipients from recipients collection (regardless of is_active)
+    recipients = await db.recipients.find({}, {"_id": 0}).to_list(100)
+    for recipient in recipients:
+        rid = recipient.get("id")
+        if rid and rid not in seen_ids:
+            seen_ids.add(rid)
+            result.append({
+                "id": rid,
+                "name": recipient.get("nama", ""),
+                "email": recipient.get("email", ""),
+                "nomor_rekening": recipient.get("nomor_rekening", ""),
+                "nama_bank": recipient.get("nama_bank", ""),
+                "kode_bank": recipient.get("kode_bank", ""),
+                "nomor_wa": recipient.get("nomor_wa", ""),
+                "kota": recipient.get("kota", "")
+            })
+    
+    # Also include ALL approval users (not just those with bank details)
     approval_users = await db.users.find({"role": "approval"}, {"_id": 0, "password": 0}).to_list(100)
     for user in approval_users:
-        if user.get("nomor_rekening"):  # Only include if has bank details
+        uid = user.get("id")
+        if uid and uid not in seen_ids:
+            seen_ids.add(uid)
             result.append({
-                "id": user.get("id"),
-                "name": user.get("name"),
-                "email": user.get("email"),
-                "nomor_rekening": user.get("nomor_rekening"),
-                "nama_bank": user.get("nama_bank"),
-                "nomor_wa": user.get("nomor_wa")
+                "id": uid,
+                "name": user.get("name", ""),
+                "email": user.get("email", ""),
+                "nomor_rekening": user.get("nomor_rekening", ""),
+                "nama_bank": user.get("nama_bank", ""),
+                "nomor_wa": user.get("nomor_wa", "")
             })
     
     return result
@@ -2167,9 +2172,9 @@ async def create_internal_payment_request(
     current_user: User = Depends(get_current_user),
     background_tasks: BackgroundTasks = None
 ):
-    """Create payment request from internal user - goes directly to approval user"""
-    if current_user.role != "internal":
-        raise HTTPException(status_code=403, detail="Only internal users can create internal payment requests")
+    """Create payment request - accessible by internal, approval, and admin users"""
+    if current_user.role not in ["internal", "approval", "admin"]:
+        raise HTTPException(status_code=403, detail="Anda tidak memiliki akses untuk membuat payment request")
     
     # Validate tipe_request
     if request_data.tipe_request not in INTERNAL_REQUEST_TYPES:
@@ -2180,7 +2185,7 @@ async def create_internal_payment_request(
     if not company:
         raise HTTPException(status_code=404, detail="Company not found")
     
-    # Get penerima data - first try recipients collection, then fall back to approval users
+    # Get penerima data - try recipients collection first, then any user
     penerima = await db.recipients.find_one({"id": request_data.penerima_user_id}, {"_id": 0})
     if penerima:
         penerima_nama = penerima.get("nama")
@@ -2189,10 +2194,10 @@ async def create_internal_payment_request(
         penerima_wa = penerima.get("nomor_wa")
         penerima_email = penerima.get("email")
     else:
-        # Fall back to approval users
-        penerima = await db.users.find_one({"id": request_data.penerima_user_id, "role": "approval"}, {"_id": 0})
+        # Fall back to users collection (any role)
+        penerima = await db.users.find_one({"id": request_data.penerima_user_id}, {"_id": 0, "password": 0})
         if not penerima:
-            raise HTTPException(status_code=404, detail="Penerima not found")
+            raise HTTPException(status_code=404, detail="Penerima tidak ditemukan")
         penerima_nama = penerima.get("name")
         penerima_rekening = penerima.get("nomor_rekening")
         penerima_bank = penerima.get("nama_bank")

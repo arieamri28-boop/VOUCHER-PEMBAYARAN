@@ -1,5 +1,6 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useAuth } from '../contexts/AuthContext';
+import Layout from '../components/Layout';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -17,30 +18,24 @@ export default function InternalPaymentForm() {
   const [submitting, setSubmitting] = useState(false);
   const [requestTypes, setRequestTypes] = useState([]);
   const [companies, setCompanies] = useState([]);
-  const [approvalUsers, setApprovalUsers] = useState([]);
+  const [recipients, setRecipients] = useState([]);
   const [showSuccessDialog, setShowSuccessDialog] = useState(false);
   const [lastRequestNumber, setLastRequestNumber] = useState('');
-  
-  // Form state
+
   const [formData, setFormData] = useState({
     tipe_request: '',
     company_id: '',
     amount: '',
     penerima_user_id: ''
   });
-  
-  // Search states
+
   const [tipeSearch, setTipeSearch] = useState('');
   const [showTipeDropdown, setShowTipeDropdown] = useState(false);
-  
-  // Selected penerima data
   const [selectedPenerima, setSelectedPenerima] = useState(null);
 
-  useEffect(() => {
-    fetchInitialData();
-  }, []);
+  const isInternalOnly = user?.role === 'internal';
 
-  const fetchInitialData = async () => {
+  const fetchInitialData = useCallback(async () => {
     setLoading(true);
     try {
       const [typesRes, companiesRes, usersRes] = await Promise.all([
@@ -50,95 +45,69 @@ export default function InternalPaymentForm() {
       ]);
       setRequestTypes(typesRes.data);
       setCompanies(companiesRes.data);
-      setApprovalUsers(usersRes.data);
+      setRecipients(usersRes.data);
     } catch (error) {
-      console.error('Failed to fetch data:', error);
       toast.error('Gagal memuat data. Silakan refresh halaman.');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  // Filter tipe request based on search
+  useEffect(() => {
+    fetchInitialData();
+  }, [fetchInitialData]);
+
   const filteredTypes = useMemo(() => {
     if (!tipeSearch) return requestTypes;
-    const searchLower = tipeSearch.toLowerCase();
-    return requestTypes.filter(type => 
-      type.toLowerCase().includes(searchLower)
-    );
+    return requestTypes.filter(t => t.toLowerCase().includes(tipeSearch.toLowerCase()));
   }, [tipeSearch, requestTypes]);
 
   const handleTipeSelect = (type) => {
-    setFormData({ ...formData, tipe_request: type });
+    setFormData(prev => ({ ...prev, tipe_request: type }));
     setTipeSearch(type);
     setShowTipeDropdown(false);
   };
 
   const handlePenerimaSelect = (e) => {
-    const userId = e.target.value;
-    const penerima = approvalUsers.find(u => u.id === userId);
-    setFormData({ ...formData, penerima_user_id: userId });
-    setSelectedPenerima(penerima);
+    const id = e.target.value;
+    const penerima = recipients.find(u => u.id === id);
+    setFormData(prev => ({ ...prev, penerima_user_id: id }));
+    setSelectedPenerima(penerima || null);
   };
 
   const formatCurrency = (value) => {
-    // Remove non-digits
     const numericValue = value.replace(/\D/g, '');
-    // Format with thousand separators
     return numericValue.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   };
 
   const handleAmountChange = (e) => {
-    const formatted = formatCurrency(e.target.value);
-    setFormData({ ...formData, amount: formatted });
+    setFormData(prev => ({ ...prev, amount: formatCurrency(e.target.value) }));
   };
 
-  const parseAmount = (formatted) => {
-    return parseFloat(formatted.replace(/\./g, '')) || 0;
-  };
+  const parseAmount = (formatted) => parseFloat(formatted.replace(/\./g, '')) || 0;
 
   const resetForm = () => {
-    setFormData({
-      tipe_request: '',
-      company_id: '',
-      amount: '',
-      penerima_user_id: ''
-    });
+    setFormData({ tipe_request: '', company_id: '', amount: '', penerima_user_id: '' });
     setTipeSearch('');
     setSelectedPenerima(null);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
-    // Validation
-    if (!formData.tipe_request) {
-      toast.error('Tipe Request wajib dipilih');
-      return;
-    }
-    if (!formData.company_id) {
-      toast.error('Perusahaan wajib dipilih');
-      return;
-    }
-    if (!formData.amount || parseAmount(formData.amount) <= 0) {
-      toast.error('Amount wajib diisi');
-      return;
-    }
-    if (!formData.penerima_user_id) {
-      toast.error('Nama Penerima wajib dipilih');
-      return;
-    }
+    if (!formData.tipe_request) return toast.error('Tipe Request wajib dipilih');
+    if (!formData.company_id) return toast.error('Perusahaan wajib dipilih');
+    if (!formData.amount || parseAmount(formData.amount) <= 0) return toast.error('Amount wajib diisi');
+    if (!formData.penerima_user_id) return toast.error('Nama Penerima wajib dipilih');
 
     setSubmitting(true);
     try {
-      const response = await axios.post(`${API_URL}/internal/payment-requests`, {
+      const res = await axios.post(`${API_URL}/internal/payment-requests`, {
         tipe_request: formData.tipe_request,
         company_id: formData.company_id,
         amount: parseAmount(formData.amount),
         penerima_user_id: formData.penerima_user_id
       });
-      
-      setLastRequestNumber(response.data.request_number);
+      setLastRequestNumber(res.data.request_number);
       setShowSuccessDialog(true);
       toast.success('Payment request berhasil diajukan!');
     } catch (error) {
@@ -148,234 +117,128 @@ export default function InternalPaymentForm() {
     }
   };
 
-  const handleAddAnother = () => {
-    setShowSuccessDialog(false);
-    resetForm();
-  };
-
   const handleLogout = () => {
-    setShowSuccessDialog(false);
     logout();
     window.location.href = '/login';
   };
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-purple-50 to-indigo-100 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600"></div>
+    return isInternalOnly ? (
+      <div className="min-h-screen bg-gradient-to-br from-red-50 to-red-100 flex items-center justify-center">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-red-600"></div>
       </div>
+    ) : (
+      <Layout>
+        <div className="flex items-center justify-center h-96">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-red-600"></div>
+        </div>
+      </Layout>
     );
   }
 
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-50 to-indigo-100 p-4 md:p-8">
-      {/* Header */}
-      <div className="max-w-2xl mx-auto mb-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl md:text-3xl font-bold text-purple-900" style={{ fontFamily: 'Manrope, sans-serif' }}>
-              HISA
-            </h1>
-            <p className="text-purple-600 text-sm">Internal Payment Request</p>
-          </div>
-          <div className="text-right">
-            <p className="text-sm font-semibold text-slate-900">{user?.name}</p>
-            <p className="text-xs text-purple-600">Internal User</p>
-          </div>
-        </div>
-      </div>
-
-      {/* Form Card */}
-      <Card className="max-w-2xl mx-auto shadow-xl border-purple-200" data-testid="internal-payment-form">
-        <CardHeader className="bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-t-lg">
+  const formContent = (
+    <>
+      <Card className="max-w-2xl mx-auto shadow-xl border-red-200" data-testid="internal-payment-form">
+        <CardHeader className="bg-gradient-to-r from-red-600 to-red-700 text-white rounded-t-lg">
           <CardTitle className="flex items-center gap-2">
             <Send className="h-5 w-5" />
             Form Pengajuan Payment Request
           </CardTitle>
-          <p className="text-purple-100 text-sm">Isi form di bawah untuk mengajukan pembayaran</p>
+          <p className="text-red-100 text-sm">Isi form di bawah untuk mengajukan pembayaran</p>
         </CardHeader>
-        <CardContent className="p-6 space-y-6">
+        <CardContent className="p-6">
           <form onSubmit={handleSubmit} className="space-y-5">
-            {/* Tipe Request - Searchable Dropdown */}
+            {/* Tipe Request */}
             <div className="space-y-2">
-              <Label htmlFor="tipe_request" className="font-semibold">
-                Tipe Request <span className="text-red-500">*</span>
-              </Label>
+              <Label className="font-semibold">Tipe Request <span className="text-red-500">*</span></Label>
               <div className="relative">
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-slate-400" />
-                  <Input
-                    id="tipe_request"
-                    data-testid="tipe-request-input"
-                    type="text"
-                    placeholder="Cari atau pilih tipe request..."
-                    value={tipeSearch}
-                    onChange={(e) => {
-                      setTipeSearch(e.target.value);
-                      setFormData({ ...formData, tipe_request: '' });
-                      setShowTipeDropdown(true);
-                    }}
-                    onFocus={() => setShowTipeDropdown(true)}
-                    className="pl-10"
-                  />
-                </div>
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <Input
+                  data-testid="tipe-request-input"
+                  placeholder="Cari atau pilih tipe request..."
+                  value={tipeSearch}
+                  onChange={(e) => { setTipeSearch(e.target.value); setFormData(prev => ({ ...prev, tipe_request: '' })); setShowTipeDropdown(true); }}
+                  onFocus={() => setShowTipeDropdown(true)}
+                  className="pl-10"
+                />
                 {showTipeDropdown && (
-                  <div 
-                    className="absolute z-10 w-full mt-1 bg-white border border-slate-200 rounded-lg shadow-lg max-h-60 overflow-y-auto"
-                    data-testid="tipe-request-dropdown"
-                  >
-                    {filteredTypes.length > 0 ? (
-                      filteredTypes.map((type, index) => (
-                        <button
-                          key={index}
-                          type="button"
-                          className="w-full text-left px-4 py-2.5 hover:bg-purple-50 text-sm transition-colors border-b border-slate-100 last:border-b-0"
-                          onClick={() => handleTipeSelect(type)}
-                          data-testid={`tipe-option-${index}`}
-                        >
-                          {type}
-                        </button>
-                      ))
-                    ) : (
-                      <p className="px-4 py-3 text-sm text-slate-500">Tidak ada hasil</p>
-                    )}
+                  <div className="absolute z-10 w-full mt-1 bg-white border rounded-lg shadow-lg max-h-60 overflow-y-auto" data-testid="tipe-request-dropdown">
+                    {filteredTypes.length > 0 ? filteredTypes.map((type, i) => (
+                      <button key={type} type="button" className="w-full text-left px-4 py-2.5 hover:bg-red-50 text-sm border-b border-slate-100 last:border-0" onClick={() => handleTipeSelect(type)} data-testid={`tipe-option-${i}`}>
+                        {type}
+                      </button>
+                    )) : <p className="px-4 py-3 text-sm text-slate-500">Tidak ada hasil</p>}
                   </div>
                 )}
               </div>
-              {formData.tipe_request && (
-                <p className="text-xs text-emerald-600 flex items-center gap-1">
-                  <CheckCircle className="h-3 w-3" /> {formData.tipe_request}
-                </p>
-              )}
+              {formData.tipe_request && <p className="text-xs text-emerald-600 flex items-center gap-1"><CheckCircle className="h-3 w-3" /> {formData.tipe_request}</p>}
             </div>
 
-            {/* Companies Dropdown */}
+            {/* Company */}
             <div className="space-y-2">
-              <Label htmlFor="company_id" className="font-semibold">
-                Perusahaan <span className="text-red-500">*</span>
-              </Label>
-              <select
-                id="company_id"
-                data-testid="company-select"
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus:ring-2 focus:ring-purple-500 focus:ring-offset-2"
-                value={formData.company_id}
-                onChange={(e) => setFormData({ ...formData, company_id: e.target.value })}
-              >
+              <Label className="font-semibold">Perusahaan <span className="text-red-500">*</span></Label>
+              <select data-testid="company-select" className="flex h-10 w-full rounded-md border px-3 py-2 text-sm focus:ring-2 focus:ring-red-500" value={formData.company_id} onChange={(e) => setFormData(prev => ({ ...prev, company_id: e.target.value }))}>
                 <option value="">-- Pilih Perusahaan --</option>
-                {companies.map((company) => (
-                  <option key={company.id} value={company.id}>
-                    {company.nama_perusahaan}
-                  </option>
-                ))}
+                {companies.map(c => <option key={c.id} value={c.id}>{c.nama_perusahaan}</option>)}
               </select>
             </div>
 
             {/* Amount */}
             <div className="space-y-2">
-              <Label htmlFor="amount" className="font-semibold">
-                Amount (Rp) <span className="text-red-500">*</span>
-              </Label>
+              <Label className="font-semibold">Amount (Rp) <span className="text-red-500">*</span></Label>
               <div className="relative">
-                <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-500 font-semibold">Rp</span>
-                <Input
-                  id="amount"
-                  data-testid="amount-input"
-                  type="text"
-                  placeholder="0"
-                  value={formData.amount}
-                  onChange={handleAmountChange}
-                  className="pl-10 font-mono text-right"
-                />
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 font-semibold">Rp</span>
+                <Input data-testid="amount-input" placeholder="0" value={formData.amount} onChange={handleAmountChange} className="pl-10 font-mono text-right" />
               </div>
             </div>
 
-            {/* Data Penerima Section */}
-            <div className="space-y-4 p-4 bg-slate-50 rounded-lg border border-slate-200">
+            {/* Penerima */}
+            <div className="space-y-4 p-4 bg-slate-50 rounded-lg border">
               <h3 className="font-semibold text-slate-800 border-b pb-2">Data Penerima</h3>
-              
-              {/* Nama Penerima Dropdown */}
               <div className="space-y-2">
-                <Label htmlFor="penerima" className="font-semibold">
-                  Nama Penerima <span className="text-red-500">*</span>
-                </Label>
-                <select
-                  id="penerima"
-                  data-testid="penerima-select"
-                  className="flex h-10 w-full rounded-md border border-input bg-white px-3 py-2 text-sm ring-offset-background focus:ring-2 focus:ring-purple-500 focus:ring-offset-2"
-                  value={formData.penerima_user_id}
-                  onChange={handlePenerimaSelect}
-                >
+                <Label className="font-semibold">Nama Penerima <span className="text-red-500">*</span></Label>
+                <select data-testid="penerima-select" className="flex h-10 w-full rounded-md border bg-white px-3 py-2 text-sm focus:ring-2 focus:ring-red-500" value={formData.penerima_user_id} onChange={handlePenerimaSelect}>
                   <option value="">-- Pilih Penerima --</option>
-                  {approvalUsers.map((approvalUser) => (
-                    <option key={approvalUser.id} value={approvalUser.id}>
-                      {approvalUser.name}
+                  {recipients.map(r => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}{r.nomor_rekening ? ` (${r.nama_bank || ''} - ${r.nomor_rekening})` : ''}
                     </option>
                   ))}
                 </select>
               </div>
-
-              {/* Auto-filled recipient data */}
               {selectedPenerima && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+                <div className="grid grid-cols-2 gap-4 pt-2">
                   <div className="space-y-1">
                     <Label className="text-xs text-slate-500">No. Rekening</Label>
-                    <Input
-                      data-testid="penerima-rekening"
-                      value={selectedPenerima.nomor_rekening || '-'}
-                      disabled
-                      className="bg-white font-mono"
-                    />
+                    <Input data-testid="penerima-rekening" value={selectedPenerima.nomor_rekening || '-'} disabled className="bg-white font-mono" />
                   </div>
                   <div className="space-y-1">
                     <Label className="text-xs text-slate-500">Nama Bank</Label>
-                    <Input
-                      data-testid="penerima-bank"
-                      value={selectedPenerima.nama_bank || '-'}
-                      disabled
-                      className="bg-white"
-                    />
+                    <Input data-testid="penerima-bank" value={selectedPenerima.nama_bank || '-'} disabled className="bg-white" />
                   </div>
                   <div className="space-y-1">
                     <Label className="text-xs text-slate-500">No. WA</Label>
-                    <Input
-                      data-testid="penerima-wa"
-                      value={selectedPenerima.nomor_wa || '-'}
-                      disabled
-                      className="bg-white"
-                    />
+                    <Input data-testid="penerima-wa" value={selectedPenerima.nomor_wa || '-'} disabled className="bg-white" />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs text-slate-500">Alamat Email</Label>
-                    <Input
-                      data-testid="penerima-email"
-                      value={selectedPenerima.email || '-'}
-                      disabled
-                      className="bg-white"
-                    />
+                    <Label className="text-xs text-slate-500">Email</Label>
+                    <Input data-testid="penerima-email" value={selectedPenerima.email || '-'} disabled className="bg-white" />
                   </div>
                 </div>
               )}
             </div>
 
-            {/* Submit Button */}
-            <Button
-              type="submit"
-              disabled={submitting}
-              className="w-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white py-6 text-lg font-semibold"
-              data-testid="submit-payment-button"
-            >
-              {submitting ? (
-                <>
-                  <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-2"></div>
-                  Mengajukan...
-                </>
-              ) : (
-                <>
-                  <Send className="mr-2 h-5 w-5" />
-                  Ajukan Payment
-                </>
+            {/* Buttons */}
+            <div className="flex gap-3">
+              <Button type="submit" disabled={submitting} className="flex-1 bg-red-600 hover:bg-red-700 text-white py-6 text-lg font-semibold" data-testid="submit-payment-button">
+                {submitting ? 'Mengajukan...' : <><Send className="mr-2 h-5 w-5" /> Ajukan Payment</>}
+              </Button>
+              {isInternalOnly && (
+                <Button type="button" variant="outline" onClick={handleLogout} className="border-slate-300 py-6" data-testid="form-logout-button">
+                  <LogOut className="h-5 w-5" />
+                </Button>
               )}
-            </Button>
+            </div>
           </form>
         </CardContent>
       </Card>
@@ -385,8 +248,7 @@ export default function InternalPaymentForm() {
         <DialogContent className="max-w-md" data-testid="success-dialog">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-emerald-600">
-              <CheckCircle className="h-6 w-6" />
-              Payment Request Berhasil!
+              <CheckCircle className="h-6 w-6" /> Payment Request Berhasil!
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
@@ -394,45 +256,61 @@ export default function InternalPaymentForm() {
               <p className="text-sm text-emerald-600 mb-1">Nomor Request</p>
               <p className="font-mono font-bold text-xl text-emerald-700">{lastRequestNumber}</p>
             </div>
-            
-            <p className="text-center text-slate-600">
-              Data telah dikirim ke user Approval dengan status <strong>"Proses Bayar"</strong>.
-            </p>
-            
-            <p className="text-center text-slate-700 font-medium">
-              Apakah Anda ingin menambah pengajuan lagi?
-            </p>
-
+            <p className="text-center text-slate-600">Data dikirim ke Approval dengan status <strong>"Proses Bayar"</strong>.</p>
             <div className="grid grid-cols-2 gap-3">
-              <Button
-                onClick={handleAddAnother}
-                className="bg-purple-600 hover:bg-purple-700"
-                data-testid="add-another-button"
-              >
-                <Plus className="mr-2 h-4 w-4" />
-                Ya, Tambah Lagi
+              <Button onClick={() => { setShowSuccessDialog(false); resetForm(); }} className="bg-red-600 hover:bg-red-700" data-testid="add-another-button">
+                <Plus className="mr-2 h-4 w-4" /> Tambah Lagi
               </Button>
-              <Button
-                onClick={handleLogout}
-                variant="outline"
-                className="border-slate-300"
-                data-testid="logout-button"
-              >
-                <LogOut className="mr-2 h-4 w-4" />
-                Tidak, Logout
-              </Button>
+              {isInternalOnly ? (
+                <Button onClick={handleLogout} variant="outline" data-testid="logout-button">
+                  <LogOut className="mr-2 h-4 w-4" /> Logout
+                </Button>
+              ) : (
+                <Button onClick={() => setShowSuccessDialog(false)} variant="outline" data-testid="close-dialog-button">
+                  Tutup
+                </Button>
+              )}
             </div>
           </div>
         </DialogContent>
       </Dialog>
 
-      {/* Click outside to close dropdown */}
-      {showTipeDropdown && (
-        <div 
-          className="fixed inset-0 z-0" 
-          onClick={() => setShowTipeDropdown(false)}
-        />
-      )}
-    </div>
+      {showTipeDropdown && <div className="fixed inset-0 z-0" onClick={() => setShowTipeDropdown(false)} />}
+    </>
+  );
+
+  // Internal users get standalone layout, Approval/Admin get sidebar layout
+  if (isInternalOnly) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-red-50 to-red-100 p-4 md:p-8">
+        <div className="max-w-2xl mx-auto mb-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-2xl md:text-3xl font-bold text-red-700" style={{ fontFamily: 'Manrope, sans-serif' }}>HISA</h1>
+              <p className="text-red-500 text-sm">Internal Payment Request</p>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="text-right">
+                <p className="text-sm font-semibold">{user?.name}</p>
+                <p className="text-xs text-red-600">Internal User</p>
+              </div>
+              <Button variant="outline" size="sm" onClick={handleLogout} className="border-red-300 text-red-600 hover:bg-red-50" data-testid="header-logout-button">
+                <LogOut className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        </div>
+        {formContent}
+      </div>
+    );
+  }
+
+  return (
+    <Layout>
+      <div className="space-y-6">
+        <h1 className="text-3xl font-bold" style={{ fontFamily: 'Manrope, sans-serif' }}>Buat Internal Payment Request</h1>
+        {formContent}
+      </div>
+    </Layout>
   );
 }
