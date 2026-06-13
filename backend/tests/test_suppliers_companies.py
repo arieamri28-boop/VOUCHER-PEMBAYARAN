@@ -10,9 +10,9 @@ import os
 
 BASE_URL = os.environ.get('REACT_APP_BACKEND_URL', '').rstrip('/')
 
-# Test credentials
-TEST_EMAIL = "admin@example.com"
-TEST_PASSWORD = "password123"
+# Test credentials from environment
+TEST_EMAIL = os.environ.get('TEST_ADMIN_EMAIL', 'admin@test.com')
+TEST_PASSWORD = os.environ.get('TEST_ADMIN_PASSWORD', 'password')
 
 class TestAuthentication:
     """Authentication tests"""

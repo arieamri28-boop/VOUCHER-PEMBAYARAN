@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import Layout from '../components/Layout';
 import StatusBadge from '../components/StatusBadge';
@@ -12,6 +12,7 @@ import { Label } from '../components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
 import { Checkbox } from '../components/ui/checkbox';
 import axios from 'axios';
+import { escapeHtml, formatRupiah } from '../utils/printHelper';
 import { Plus, Eye, CheckCircle, XCircle, RefreshCw, CreditCard, FileText, Building2, Send, Trash2, Undo2, Edit } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -59,9 +60,9 @@ export default function PaymentRequests() {
 
   useEffect(() => {
     fetchData();
-  }, [user?.role]);
+  }, [user?.role]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     setLoading(true);
     try {
       // Fetch payment requests
@@ -91,7 +92,7 @@ export default function PaymentRequests() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user?.role]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleInvoiceSelect = (e) => {
     const invoiceId = e.target.value;

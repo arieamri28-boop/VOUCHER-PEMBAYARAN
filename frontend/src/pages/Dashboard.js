@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import Layout from '../components/Layout';
@@ -64,13 +64,12 @@ export default function Dashboard() {
     } else {
       fetchEnhancedDashboard();
     }
-    // Fetch payment status for approval and admin users
     if (user?.role === 'approval' || user?.role === 'admin') {
       fetchPaymentStatus();
     }
-  }, [user?.role]);
+  }, [user?.role]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const fetchEnhancedDashboard = async () => {
+  const fetchEnhancedDashboard = useCallback(async () => {
     try {
       const response = await axios.get(`${API_URL}/dashboard/enhanced`);
       setEnhancedStats(response.data);
@@ -80,18 +79,18 @@ export default function Dashboard() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const fetchPaymentStatus = async () => {
+  const fetchPaymentStatus = useCallback(async () => {
     try {
       const response = await axios.get(`${API_URL}/dashboard/payment-status`);
       setPaymentStatus(response.data);
     } catch (error) {
       console.error('Failed to fetch payment status:', error);
     }
-  };
+  }, []);
 
-  const fetchApDashboard = async () => {
+  const fetchApDashboard = useCallback(async () => {
     try {
       const response = await axios.get(`${API_URL}/dashboard/ap`);
       setApDashboard(response.data);
@@ -101,7 +100,7 @@ export default function Dashboard() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   if (loading) {
     return (

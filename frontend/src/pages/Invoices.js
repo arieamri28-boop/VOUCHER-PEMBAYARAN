@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef, useCallback } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import Layout from '../components/Layout';
 import StatusBadge from '../components/StatusBadge';
@@ -15,6 +15,7 @@ import { Checkbox } from '../components/ui/checkbox';
 import { Calendar } from '../components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';
 import axios from 'axios';
+import { escapeHtml, formatRupiah } from '../utils/printHelper';
 import { Plus, Eye, Send, Trash2, Calendar as CalendarIcon, RefreshCw, Pencil, Printer, ArrowUpDown, ArrowUp, ArrowDown, CheckCircle, FileText, Undo2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
@@ -95,9 +96,9 @@ export default function Invoices() {
     fetchInvoices();
     fetchSuppliers();
     fetchCompanies();
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const fetchInvoices = async () => {
+  const fetchInvoices = useCallback(async () => {
     try {
       const response = await axios.get(`${API_URL}/invoices-full`);
       setInvoices(response.data);
@@ -106,25 +107,25 @@ export default function Invoices() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const fetchSuppliers = async () => {
+  const fetchSuppliers = useCallback(async () => {
     try {
       const response = await axios.get(`${API_URL}/suppliers`);
       setSuppliers(response.data);
     } catch (error) {
       console.error('Failed to fetch suppliers:', error);
     }
-  };
+  }, []);
 
-  const fetchCompanies = async () => {
+  const fetchCompanies = useCallback(async () => {
     try {
       const response = await axios.get(`${API_URL}/companies`);
       setCompanies(response.data);
     } catch (error) {
       console.error('Failed to fetch companies:', error);
     }
-  };
+  }, []);
 
   // Sorting function
   const handleSort = (field) => {
