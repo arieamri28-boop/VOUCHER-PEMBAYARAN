@@ -37,20 +37,11 @@ export default function InternalPaymentForm() {
 
   const fetchInitialData = useCallback(async () => {
     setLoading(true);
-    try {
-      const [typesRes, companiesRes, usersRes] = await Promise.all([
-        axios.get(`${API_URL}/internal/request-types`),
-        axios.get(`${API_URL}/companies`),
-        axios.get(`${API_URL}/internal/approval-users`)
-      ]);
-      setRequestTypes(typesRes.data);
-      setCompanies(companiesRes.data);
-      setRecipients(usersRes.data);
-    } catch (error) {
-      toast.error('Gagal memuat data. Silakan refresh halaman.');
-    } finally {
-      setLoading(false);
-    }
+    // Fetch each independently - if one fails, others still load
+    try { const r = await axios.get(`${API_URL}/internal/request-types`); setRequestTypes(r.data); } catch (e) { console.error('Failed to fetch request types:', e); }
+    try { const r = await axios.get(`${API_URL}/companies`); setCompanies(r.data); } catch (e) { console.error('Failed to fetch companies:', e); }
+    try { const r = await axios.get(`${API_URL}/internal/approval-users`); setRecipients(r.data); } catch (e) { console.error('Failed to fetch recipients:', e); }
+    setLoading(false);
   }, []);
 
   useEffect(() => {

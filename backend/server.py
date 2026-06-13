@@ -2120,8 +2120,52 @@ class InternalPaymentRequest(BaseModel):
 
 @api_router.get("/internal/request-types")
 async def get_internal_request_types(current_user: User = Depends(get_current_user)):
-    """Get list of request types for internal users"""
+    """Get list of request types - from DB if exists, otherwise defaults"""
+    db_types = await db.request_types.find({}, {"_id": 0}).sort("name", 1).to_list(200)
+    if db_types:
+        return [t["name"] for t in db_types]
     return INTERNAL_REQUEST_TYPES
+
+@api_router.get("/internal/request-types/all")
+async def get_internal_request_types_full(current_user: User = Depends(get_current_user)):
+    """Get full request type objects for management"""
+    if current_user.role not in ["approval", "admin"]:
+        raise HTTPException(status_code=403, detail="Access denied")
+    db_types = await db.request_types.find({}, {"_id": 0}).sort("name", 1).to_list(200)
+    if not db_types:
+        # Seed from defaults
+        now = datetime.now(timezone.utc)
+        docs = [{"id": str(uuid.uuid4()), "name": t, "created_at": now.isoformat()} for t in INTERNAL_REQUEST_TYPES]
+        await db.request_types.insert_many(docs)
+        for d in docs: d.pop("_id", None)
+        return docs
+    return db_types
+
+@api_router.post("/internal/request-types")
+async def add_request_type(data: dict, current_user: User = Depends(get_current_user)):
+    """Add a new request type"""
+    if current_user.role not in ["approval", "admin"]:
+        raise HTTPException(status_code=403, detail="Access denied")
+    name = data.get("name", "").strip().upper()
+    if not name:
+        raise HTTPException(status_code=400, detail="Nama tipe request wajib diisi")
+    existing = await db.request_types.find_one({"name": name}, {"_id": 0})
+    if existing:
+        raise HTTPException(status_code=400, detail="Tipe request sudah ada")
+    doc = {"id": str(uuid.uuid4()), "name": name, "created_at": datetime.now(timezone.utc).isoformat()}
+    await db.request_types.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+@api_router.delete("/internal/request-types/{type_id}")
+async def delete_request_type(type_id: str, current_user: User = Depends(get_current_user)):
+    """Delete a request type"""
+    if current_user.role not in ["approval", "admin"]:
+        raise HTTPException(status_code=403, detail="Access denied")
+    result = await db.request_types.delete_one({"id": type_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Not found")
+    return {"message": "Tipe request dihapus"}
 
 @api_router.get("/internal/approval-users")
 async def get_approval_users(current_user: User = Depends(get_current_user)):
@@ -2177,7 +2221,10 @@ async def create_internal_payment_request(
         raise HTTPException(status_code=403, detail="Anda tidak memiliki akses untuk membuat payment request")
     
     # Validate tipe_request
-    if request_data.tipe_request not in INTERNAL_REQUEST_TYPES:
+    # Validate request type against DB or defaults
+    db_types = await db.request_types.find({}, {"_id": 0, "name": 1}).to_list(200)
+    valid_types = [t["name"] for t in db_types] if db_types else INTERNAL_REQUEST_TYPES
+    if request_data.tipe_request not in valid_types:
         raise HTTPException(status_code=400, detail="Invalid request type")
     
     # Get company data
