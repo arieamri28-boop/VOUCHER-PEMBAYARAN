@@ -276,7 +276,7 @@ export default function BankProcess() {
                 ) : (
                   <Download className="h-4 w-4 mr-2" />
                 )}
-                Export {bankType === 'BSI' ? 'TXT' : 'Excel'}
+                Export Excel
               </Button>
             )}
           </div>
@@ -312,7 +312,7 @@ export default function BankProcess() {
                   ) : (
                     <Download className="h-4 w-4 mr-2" />
                   )}
-                  Re-Export {bankType === 'BSI' ? 'TXT' : 'Excel'}
+                  Re-Export Excel
                 </Button>
               )}
             </div>
